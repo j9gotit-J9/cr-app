@@ -38,3 +38,17 @@ export function prettyDate(iso, tz) {
 }
 
 export const notEnough = (what) => `<p class="muted">Not enough data yet for ${esc(what)}.</p>`;
+
+// Season trophies from the trophy log: Path of Legend value if present, else Trophy Road.
+export const seasonValue = (e) => (typeof e?.pol === 'number' ? e.pol : e?.trophies);
+
+// Change over one local day: from the last value before that day (or the day's first value) to its last value.
+export function trophyDay(log, day, tz) {
+  const vals = (log || []).map((e) => ({ day: dayKey(e.t, tz), v: seasonValue(e) })).filter((e) => typeof e.v === 'number');
+  const today = vals.filter((e) => e.day === day);
+  if (!today.length) return null;
+  const before = [...vals].reverse().find((e) => e.day < day);
+  const from = before ? before.v : today[0].v;
+  const to = today[today.length - 1].v;
+  return { delta: to - from, from, to };
+}
