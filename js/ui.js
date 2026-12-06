@@ -1,0 +1,40 @@
+// Small view helpers shared by every screen. All text from data goes through esc().
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+export const pct = (x, d = 0) => (x === null || x === undefined ? '–' : (x * 100).toFixed(d) + '%');
+export const range = (t) => `${pct(t.lo)}–${pct(t.hi)}`;
+export const record = (t) => `${t.w}–${t.l}${t.d ? `–${t.d}` : ''}`;
+
+// Color + word so meaning never depends on color alone.
+export function tone(wr, n, minN = 8) {
+  if (wr === null || n < minN) return { cls: 'warn', word: 'not enough data yet' };
+  if (wr >= 0.55) return { cls: 'good', word: 'strong' };
+  if (wr <= 0.45) return { cls: 'bad', word: 'struggling' };
+  return { cls: '', word: 'even' };
+}
+
+export const card = (title, body, extra = '') => `<section class="card ${extra}">${title ? `<h2>${esc(title)}</h2>` : ''}${body}</section>`;
+
+export function dots(results) {
+  return `<div class="dots" aria-label="Recent results">${results.map((r) => `<span class="dot ${r === 'win' ? 'w' : r === 'loss' ? 'l' : 'd'}"></span>`).join('')}</div>`;
+}
+
+// Inline-SVG sparkline; values may contain nulls (skipped).
+export function spark(values, { color = 'var(--accent)' } = {}) {
+  const v = values.filter((x) => typeof x === 'number');
+  if (v.length < 2) return '<p class="muted small">Not enough trophy data yet.</p>';
+  const min = Math.min(...v), max = Math.max(...v), span = max - min || 1;
+  const pts = v.map((y, i) => `${((i / (v.length - 1)) * 300).toFixed(1)},${(58 - ((y - min) / span) * 52).toFixed(1)}`).join(' ');
+  return `<svg class="spark" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="Trophy trend"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+export function dayKey(iso, tz) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
+export function prettyDate(iso, tz) {
+  return new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(iso));
+}
+
+export const notEnough = (what) => `<p class="muted">Not enough data yet for ${esc(what)}.</p>`;

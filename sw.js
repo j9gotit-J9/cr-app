@@ -1,0 +1,13 @@
+// Offline shell: cache the app files; never touch GitHub API calls (data is cached by data.js).
+const CACHE = 'cr-shell-v1';
+const FILES = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'sample.json',
+  'js/app.js', 'js/data.js', 'js/decrypt.js', 'js/ui.js', 'js/screens/home.js', 'js/screens/settings.js', 'js/screens/more.js',
+  'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+// Network first so updates show up; fall back to cache when offline.
+self.addEventListener('fetch', (e) => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  e.respondWith(fetch(e.request).then((r) => { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request)));
+});
