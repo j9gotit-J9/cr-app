@@ -1,0 +1,37 @@
+// Settings: connect the app to the private data repo (once), or go back to sample data.
+import { card, esc } from '../ui.js';
+import { loadSettings } from '../data.js';
+
+export function render({ data, source, note, error }) {
+  const s = loadSettings();
+  const status = source === 'sample'
+    ? 'Showing <b>sample data</b> (not your real matches).'
+    : source === 'cached' ? `Offline: showing the last saved copy. ${esc(note)}` : `Live data, generated ${esc(new Date(data.generated).toLocaleString())}.`;
+  return `
+    <h1>Settings</h1>
+    ${error ? `<div class="banner err">${esc(error)}</div>` : ''}
+    ${card('Data', `<p>${status}</p><p class="muted small">${data.counts.battles} matches stored · ${data.counts.snapshots} collection snapshots.</p>`)}
+    ${card('Connect your data', `
+      <p class="muted small">Entered once, saved only on this phone. The token needs read-only access to one repo.</p>
+      <form id="conn" autocomplete="off">
+        <label for="repo">Repo (owner/name)</label>
+        <input id="repo" type="text" inputmode="url" autocapitalize="off" autocorrect="off" value="${esc(s.repo || '')}" placeholder="owner/repo">
+        <label for="token">GitHub token (read-only)</label>
+        <input id="token" type="password" autocapitalize="off" value="${esc(s.token || '')}" placeholder="github_pat_…">
+        <label for="pw">Data password</label>
+        <input id="pw" type="password" autocapitalize="off" value="${esc(s.password || '')}" placeholder="the password you chose">
+        <button type="submit">Save and load</button>
+        <button type="button" class="ghost" id="sample">Use sample data</button>
+      </form>`)}
+    ${card('How to read this app', `<p class="small muted">Every win rate shows how many games it rests on. Under 8 games the app says "not enough data yet". Deck types are rule-based approximations.</p>`)}
+  `;
+}
+
+export function bind({ onSave, onSample }) {
+  document.getElementById('conn')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    onSave({ repo: val('repo').trim(), token: val('token').trim(), password: val('pw') });
+  });
+  document.getElementById('sample')?.addEventListener('click', onSample);
+}
+const val = (id) => document.getElementById(id).value;
