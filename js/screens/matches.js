@@ -2,6 +2,7 @@
 import { card, esc, pct, dayKey, prettyDate, notEnough } from '../ui.js';
 import { deckGrid } from '../deckview.js';
 import { drawMatch, shareCanvas } from '../share.js';
+import { getNote, keyFor } from '../notes.js';
 
 let DATA = null;
 export function bind() {
@@ -58,9 +59,10 @@ function deck(title, d, icons) {
 // Bars show the towers still standing. The game lists only surviving princess towers.
 function towers(label, t, max, crowns) {
   const bar = (name, v) => `<div class="trow"><span class="small">${esc(name)}</span><div class="bar"><i style="width:${v && max ? Math.max(4, Math.round((v / max) * 100)) : 0}%"></i></div><span class="small muted">${v ?? '–'}</span></div>`;
-  const standing = t.princess.filter((x) => typeof x === 'number' && x > 0);
+  const standing = t.princess.filter((x) => typeof x === 'number' && x > 0).sort((a, b) => b - a);
+  const pname = (i) => (standing.length === 1 ? 'Princess' : i === 0 ? 'Princess (higher)' : 'Princess (lower)'); // the game does not say left or right
   return `<p style="margin:10px 0 4px"><b>${esc(label)}</b> <span class="muted small">· ${crowns} of 3 towers destroyed</span></p>
-    ${bar('King', t.king)}${standing.map((v, i) => bar(`Princess ${i + 1}`, v)).join('')}${standing.length === 0 ? '<p class="muted small" style="margin:2px 0">No princess towers left.</p>' : ''}`;
+    ${bar('King', t.king)}${standing.map((v, i) => bar(pname(i), v)).join('')}${standing.length === 0 ? '<p class="muted small" style="margin:2px 0">No princess towers left.</p>' : ''}`;
 }
 
 function report(m, data) {
@@ -79,6 +81,7 @@ function report(m, data) {
     ${card('Decks', `${deck('You', m.me.cards.length ? m.me : { ...m.me, cards: [] }, data.icons)}<hr class="sep">${deck('Opponent', m.opp, data.icons)}`)}
     ${card('Towers at the end', `${towers('Your towers', m.towers.me, data.towerMax, m.score[1])}${towers('Their towers', m.towers.opp, data.towerMax, m.score[0])}
       <p class="muted small" style="margin-top:10px">Closest view of the tower fight the data allows: the final state only.</p>`)}
+    ${(() => { const n = getNote(keyFor('a', m.opp.arch)); return n ? card(`Your note: ${m.opp.arch} decks`, `<p style="white-space:pre-wrap;margin:0">${esc(n)}</p><a class="small" href="#/matchups" style="color:var(--accent)">Edit in Matchups</a>`) : ''; })()}
     ${card('Strength and elixir', `<p>${esc(gapTxt)}</p><p>${esc(leakTxt)}</p>`)}
     <button class="btn" id="share-btn" style="width:100%;margin:6px 0 14px">Share as picture</button>
   `;

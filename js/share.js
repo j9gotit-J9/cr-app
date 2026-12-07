@@ -45,7 +45,7 @@ export function drawMatch(m, tz, prettyDate, time) {
   text(ctx, 'TOWERS AT THE END', 90, 500, { size: 24, color: C.muted, weight: 700 });
   const tw = (label, t, x) => {
     text(ctx, label, x, 560, { size: 30, weight: 700 });
-    const rows = [['King', t.king], ...(t.princess || []).map((p, i) => [`Princess ${i + 1}`, p])];
+    const rows = [['King', t.king], ...[...(t.princess || [])].sort((a, b) => (b || 0) - (a || 0)).map((p, i, all) => [all.length === 1 ? 'Princess' : i === 0 ? 'Princess (higher)' : 'Princess (lower)', p])];
     rows.forEach(([k, v], i) => { text(ctx, k, x, 615 + i * 52, { size: 28, color: C.muted }); text(ctx, !v ? 'destroyed' : String(v), x + 330, 615 + i * 52, { size: 30, align: 'right' }); });
   };
   tw('Mine', m.towers.me, 90); tw('Theirs', m.towers.opp, 570);
