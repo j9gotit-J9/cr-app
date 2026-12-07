@@ -3,6 +3,7 @@ import { card, esc, pct, range, record, rangeBar, notEnough } from '../ui.js';
 import { journey, hourHeat, towerStrip, leakBars } from '../charts.js';
 
 const MIN = 8;
+const twoPlus = (k) => k === '3+' || Number(k) >= 2; // the data's loss-run buckets are 0, 1, 2 and '3+'
 const sum = (ts) => { const t = { n: 0, w: 0, l: 0, d: 0 }; for (const x of ts) { t.n += x.n; t.w += x.w; t.l += x.l; t.d += x.d; } return t; };
 const wr = (t) => (t.w + t.l ? t.w / (t.w + t.l) : null);
 const hr = (h) => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;
@@ -20,7 +21,7 @@ function hourInsight(byHour) {
 
 function tiltInsight(s) {
   const al = s?.afterLosses || {};
-  const base = al['0'], more = sum(Object.entries(al).filter(([k]) => +k >= 2).map(([, v]) => v));
+  const base = al['0'], more = sum(Object.entries(al).filter(([k]) => twoPlus(k)).map(([, v]) => v));
   if (!base || base.n < MIN || more.n < MIN) return 'Not enough games after back-to-back losses yet to check for tilt.';
   const a = wr(base), b = wr(more);
   const clear = more.w + more.l && Math.abs(a - b) > 0.15;
@@ -73,7 +74,7 @@ export function render({ data }) {
 
 function tiltRows(s) {
   const al = s?.afterLosses || {};
-  const g = [['After a win or start', ['0']], ['After 1 loss', ['1']], ['After 2+ losses', Object.keys(al).filter((k) => +k >= 2)]];
+  const g = [['After a win or start', ['0']], ['After 1 loss', ['1']], ['After 2+ losses', Object.keys(al).filter(twoPlus)]];
   return g.map(([name, ks]) => { const t = sum(ks.map((k) => al[k]).filter(Boolean)); const ok = t.n >= MIN;
     return `<div class="crow"><div class="top"><b>${name}</b><span class="small">${ok ? `${record(t)} · ${pct(wr(t))}` : ''} <span class="muted">(${t.n} games)</span></span></div>${ok ? rangeBar({ ...t, wr: wr(t), ...wilson(t) }) : '<div class="small warn">not enough data yet</div>'}</div>`; }).join('');
 }
