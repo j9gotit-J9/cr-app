@@ -8,13 +8,14 @@ const SCREENS = {
   decks: ['Decks', 'Win rate per deck, per card, and card-pair synergy.'],
   collection: ['Collection', 'Card levels against players at your trophy range, and your progress over time.'],
   trends: ['Trends', 'Trophy journey, best and worst hours, tilt check.'],
+  meta: ['Meta', 'What opponents at your trophy range are playing, and whether it is shifting.'],
   insights: ['Insights', 'The ranked "Do this next" list.'],
 };
 
 export function render({ route, data }) {
   if (route === 'more') {
     return `<h1>More</h1>${card('', `<div class="list">
-      ${['collection', 'trends', 'insights'].map((k) => `<a href="#/${k}"><span>${SCREENS[k][0]}</span><span class="chev">›</span></a>`).join('')}
+      ${['collection', 'meta', 'trends', 'insights'].map((k) => `<a href="#/${k}"><span>${SCREENS[k][0]}</span><span class="chev">›</span></a>`).join('')}
       <a href="#/settings"><span>Settings</span><span class="chev">›</span></a></div>`)}`;
   }
   const [title, blurb] = SCREENS[route] || ['Screen', ''];
