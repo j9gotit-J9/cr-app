@@ -1,9 +1,9 @@
 // Decks: win rate per deck, per-card results, and card-pair/trio synergy.
 import { radar, synergyMatrix } from '../charts.js';
+import { deckGrid } from '../deckview.js';
 import { card, esc, pct, range, record, rangeBar, notEnough, cardImg } from '../ui.js';
 
 let ICONS = {};
-const chip = (n) => `<span class="chip">${cardImg(n, ICONS)}${esc(n)}</span>`;
 
 function deckCard(d) {
   const best = Object.entries(d.vsArchetype).filter(([, t]) => t.n >= 5).sort((a, b) => b[1].wr - a[1].wr);
@@ -12,7 +12,7 @@ function deckCard(d) {
     : '<p class="muted small" style="margin:8px 0 0">Not enough games per deck type yet to compare.</p>';
   return card('', `<div class="top" style="display:flex;justify-content:space-between;gap:10px"><b>${esc(d.archetype)}</b><span class="small">${record(d)} · ${pct(d.wr)} <span class="muted">(${d.n})</span></span></div>
     ${rangeBar(d)}<p class="muted small" style="margin:2px 0 6px">${d.avgElixir ?? '–'} avg elixir · ${d.cycleCost ?? '–'} cycle · range ${range(d)}${d.n < 8 ? ' · <b class="warn">few games</b>' : ''}</p>
-    <div>${d.cards.map(chip).join('')}</div>${note}`);
+    ${deckGrid(d.slots?.length ? d.slots : d.cards.map((n) => ({ n, l: null, f: '' })), ICONS)}${note}`);
 }
 
 function comboRows(rows, empty) {
