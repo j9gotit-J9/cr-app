@@ -4,81 +4,81 @@ import { esc, seasonValue } from './ui.js';
 
 const svg = (w, h, body, label) => `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${esc(label)}" style="display:block">${body}</svg>`;
 
-// 1. Trophy journey: line from the trophy log, one dot per game, shaded play sessions.
+// 1. Trophy journey: one line, last 7 days, a dot per recent game (green win, red loss).
 export function journey(log, curve) {
-  const pts = (log || []).map((e) => ({ t: Date.parse(e.t), v: seasonValue(e) })).filter((e) => typeof e.v === 'number');
+  const all = (log || []).map((e) => ({ t: Date.parse(e.t), v: seasonValue(e) })).filter((e) => typeof e.v === 'number');
+  if (all.length < 3) return null;
+  const end = all[all.length - 1].t, pts = all.filter((p) => p.t >= end - 7 * 864e5);
   if (pts.length < 3) return null;
-  const W = 320, H = 150, L = 34, R = 6, T = 8, B = 16;
-  const t0 = pts[0].t, t1 = pts[pts.length - 1].t || t0 + 1, span = t1 - t0 || 1;
+  const W = 320, H = 150, L = 40, R = 8, T = 10, B = 20;
+  const t0 = pts[0].t, span = end - t0 || 1;
   const vs = pts.map((p) => p.v), lo = Math.min(...vs), hi = Math.max(...vs), vspan = hi - lo || 1;
   const x = (t) => L + ((t - t0) / span) * (W - L - R);
   const y = (v) => T + (1 - (v - lo) / vspan) * (H - T - B);
   const at = (t) => { let v = pts[0].v; for (const p of pts) { if (p.t <= t) v = p.v; else break; } return v; };
-  const sess = {};
-  for (const c of curve || []) { const t = Date.parse(c.t); (sess[c.session] ||= []).push(t); }
-  const shade = Object.values(sess).map((a) => { const x1 = x(Math.min(...a)), x2 = x(Math.max(...a)); return `<rect x="${x1.toFixed(1)}" y="${T}" width="${Math.max(2, x2 - x1).toFixed(1)}" height="${H - T - B}" fill="var(--accent)" opacity="0.12"/>`; }).join('');
   const line = pts.map((p) => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ');
-  const dots = (curve || []).filter((c) => c.result !== 'draw').map((c) => { const t = Date.parse(c.t); return `<circle cx="${x(t).toFixed(1)}" cy="${y(at(t)).toFixed(1)}" r="2.2" fill="${c.result === 'win' ? 'var(--good)' : 'var(--bad)'}"/>`; }).join('');
-  const lab = (v, yy) => `<text x="${L - 4}" y="${yy + 3}" text-anchor="end" font-size="9" fill="var(--muted)">${v}</text>`;
-  const body = `${shade}<polyline points="${line}" fill="none" stroke="var(--text)" stroke-width="1.4" opacity="0.7"/>${dots}${lab(hi, T)}${lab(lo, H - B)}
-    <text x="${L}" y="${H - 3}" font-size="9" fill="var(--muted)">${esc(new Date(t0).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</text>
-    <text x="${W - R}" y="${H - 3}" text-anchor="end" font-size="9" fill="var(--muted)">${esc(new Date(t1).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }))}</text>`;
-  return svg(W, H, body, 'Trophy journey with wins and losses');
+  const games = (curve || []).filter((c) => c.result !== 'draw' && Date.parse(c.t) >= t0).slice(-40);
+  const dots = games.map((c) => { const t = Date.parse(c.t); return `<circle cx="${x(t).toFixed(1)}" cy="${y(at(t)).toFixed(1)}" r="3.2" fill="${c.result === 'win' ? 'var(--good)' : 'var(--bad)'}"/>`; }).join('');
+  const lab = (v, yy) => `<text x="${L - 6}" y="${yy + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${v}</text><line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="var(--line)"/>`;
+  const d = (t) => new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  return svg(W, H, `${lab(hi, T)}${lab(lo, H - B)}<polyline points="${line}" fill="none" stroke="var(--text)" stroke-width="2" opacity="0.75" stroke-linejoin="round"/>${dots}
+    <text x="${L}" y="${H - 4}" font-size="11" fill="var(--muted)">${esc(d(t0))}</text><text x="${W - R}" y="${H - 4}" text-anchor="end" font-size="11" fill="var(--muted)">${esc(d(end))}</text>`, 'Trophies over the last 7 days');
 }
 
-// 3. Weekday x hour heatmap (0 = Monday). Cells under minN games stay neutral.
-export function hourHeat(heatmap, minN = 4) {
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], L = 28, cw = 12.2, ch = 18, W = L + 24 * cw;
+// 3. Weekday x 4-hour window. The win rate is written in the cell; cells under minN games stay blank.
+export function hourHeat(heatmap, minN = 5) {
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], wins = ['12-4a', '4-8a', '8-12', '12-4p', '4-8p', '8-12a'];
+  const L = 34, cw = 47, ch = 28, W = L + 6 * cw;
   let cells = '';
-  for (let d = 0; d < 7; d++) for (let h = 0; h < 24; h++) {
-    const t = heatmap?.[`${d}-${h}`];
-    let fill = 'var(--line)', op = 0.35;
-    if (t && t.n >= minN && t.wr !== null) { fill = `hsl(${Math.round(t.wr * 120)} 55% 38%)`; op = 1; }
-    cells += `<rect x="${(L + h * cw).toFixed(1)}" y="${d * (ch + 2)}" width="${cw - 1}" height="${ch}" rx="2" fill="${fill}" opacity="${op}"/>`;
+  for (let d = 0; d < 7; d++) for (let w = 0; w < 6; w++) {
+    const t = { n: 0, w: 0, l: 0 };
+    for (let h = w * 4; h < w * 4 + 4; h++) { const c = heatmap?.[`${d}-${h}`]; if (c) { t.n += c.n; t.w += c.w; t.l += c.l; } }
+    const ok = t.n >= minN && t.w + t.l > 0, r = ok ? t.w / (t.w + t.l) : null;
+    cells += `<rect x="${L + w * cw}" y="${20 + d * (ch + 3)}" width="${cw - 3}" height="${ch}" rx="5" fill="${ok ? `hsl(${Math.round(r * 120)} 50% 30%)` : 'var(--line)'}" opacity="${ok ? 1 : 0.4}"/>`
+      + (ok ? `<text x="${L + w * cw + (cw - 3) / 2}" y="${20 + d * (ch + 3) + 18}" text-anchor="middle" font-size="12" font-weight="600" fill="#fff">${Math.round(r * 100)}</text>` : '');
   }
-  const rows = days.map((n, d) => `<text x="0" y="${d * (ch + 2) + 13}" font-size="9" fill="var(--muted)">${n}</text>`).join('');
-  const hrs = [0, 6, 12, 18].map((h) => `<text x="${L + h * cw}" y="${7 * (ch + 2) + 10}" font-size="9" fill="var(--muted)">${h === 0 ? '12a' : h === 12 ? '12p' : h > 12 ? h - 12 + 'p' : h + 'a'}</text>`).join('');
-  return svg(W, 7 * (ch + 2) + 14, rows + cells + hrs, 'Win rate by weekday and hour');
+  const cols = wins.map((n, w) => `<text x="${L + w * cw + (cw - 3) / 2}" y="12" text-anchor="middle" font-size="10" fill="var(--muted)">${n}</text>`).join('');
+  const rows = days.map((n, d) => `<text x="0" y="${20 + d * (ch + 3) + 18}" font-size="11" fill="var(--muted)">${n}</text>`).join('');
+  return svg(W, 20 + 7 * (ch + 3), cols + rows + cells, 'Win rate by weekday and time of day');
 }
 
-// 2. Final tower state strip: one column per recent game, 3 squares mine (top) and 3 theirs (bottom).
+// 2. Final tower state: last 12 games, oldest left. Top = your towers still standing, bottom = theirs.
 export function towerStrip(strip) {
-  if (!strip?.length) return null;
-  const n = strip.length, cw = Math.min(14, 300 / n), s = cw - 2;
+  const g = (strip || []).slice(0, 12).reverse();
+  if (!g.length) return null;
+  const cw = 26, s = 18, W = 38 + g.length * cw, gap = 20;
   const stand = (t) => { const p = (t.princess || []).filter((v) => v > 0).length; return [t.king > 0, p >= 1, p >= 2]; };
-  const col = (m, i) => {
-    const x = i * cw + 1;
-    const sq = (up, yy, c) => `<rect x="${x}" y="${yy}" width="${s}" height="${s}" rx="2" fill="${up ? c : 'transparent'}" stroke="${c}" stroke-width="0.8" opacity="${up ? 0.9 : 0.35}"/>`;
-    const mine = stand(m.me).map((u, k) => sq(u, k * (s + 1), 'var(--good)')).join('');
-    const theirs = stand(m.opp).map((u, k) => sq(u, 3 * (s + 1) + 6 + k * (s + 1), 'var(--bad)')).join('');
-    const mark = `<rect x="${x}" y="${6 * (s + 1) + 10}" width="${s}" height="3" rx="1" fill="${m.result === 'win' ? 'var(--good)' : m.result === 'loss' ? 'var(--bad)' : 'var(--warn)'}"/>`;
-    return mine + theirs + mark;
-  };
-  const strip2 = [...strip].reverse(); // oldest on the left
-  return svg(n * cw, 6 * (s + 1) + 14, strip2.map(col).join(''), 'Towers standing at the end of recent games');
+  const sq = (up, x, yy, c) => `<rect x="${x}" y="${yy}" width="${s}" height="${s}" rx="4" fill="${up ? c : 'none'}" stroke="${c}" stroke-width="1.2" opacity="${up ? 1 : 0.4}"/>`;
+  const cols = g.map((m, i) => {
+    const x = 38 + i * cw, c = m.result === 'win' ? 'var(--good)' : m.result === 'loss' ? 'var(--bad)' : 'var(--warn)';
+    return stand(m.me).map((u, k) => sq(u, x, 14 + k * (s + 2), 'var(--good)')).join('')
+      + stand(m.opp).map((u, k) => sq(u, x, 14 + 3 * (s + 2) + gap + k * (s + 2), 'var(--bad)')).join('')
+      + `<text x="${x + s / 2}" y="10" text-anchor="middle" font-size="11" font-weight="700" fill="${c}">${m.result === 'win' ? 'W' : m.result === 'loss' ? 'L' : 'D'}</text>`;
+  }).join('');
+  const H = 14 + 6 * (s + 2) + gap + 4;
+  return svg(W, H, `<text x="0" y="${14 + 32}" font-size="11" fill="var(--muted)">You</text><text x="0" y="${14 + 3 * (s + 2) + gap + 32}" font-size="11" fill="var(--muted)">Them</text>${cols}`, 'Towers standing at the end of the last games');
 }
 
-// 12. Elixir leaked per game: bars for me, line = my average.
+// 12. Elixir leaked per game: last 15 games, number above each bar, dashed line = average.
 export function leakBars(recent, avg) {
-  if (!recent?.length) return null;
-  const n = recent.length, W = 320, H = 100, bw = (W - 20) / n, max = Math.max(8, ...recent.map((r) => r.mine ?? 0));
-  const y = (v) => H - 12 - (v / max) * (H - 24);
-  const bars = [...recent].reverse().map((r, i) => `<rect x="${(16 + i * bw).toFixed(1)}" y="${y(r.mine ?? 0).toFixed(1)}" width="${(bw - 1.5).toFixed(1)}" height="${((r.mine ?? 0) / max * (H - 24)).toFixed(1)}" rx="1.5" fill="${r.result === 'win' ? 'var(--good)' : r.result === 'loss' ? 'var(--bad)' : 'var(--warn)'}" opacity="0.85"/>`).join('');
-  const line = avg !== null && avg !== undefined ? `<line x1="14" x2="${W}" y1="${y(avg)}" y2="${y(avg)}" stroke="var(--text)" stroke-dasharray="3 3" opacity="0.6"/><text x="${W}" y="${y(avg) - 3}" text-anchor="end" font-size="9" fill="var(--muted)">avg ${avg.toFixed(1)}</text>` : '';
-  return svg(W, H, bars + line + `<text x="0" y="${H - 2}" font-size="9" fill="var(--muted)">older</text><text x="${W}" y="${H - 2}" text-anchor="end" font-size="9" fill="var(--muted)">newest</text>`, 'Elixir leaked per game');
+  const g = (recent || []).slice(0, 15).reverse();
+  if (!g.length) return null;
+  const W = 320, H = 130, bw = (W - 8) / g.length, max = Math.max(6, ...g.map((r) => r.mine ?? 0));
+  const h = (v) => (v / max) * (H - 36);
+  const bars = g.map((r, i) => { const v = r.mine ?? 0, x = 4 + i * bw; return `<rect x="${x.toFixed(1)}" y="${(H - 24 - h(v)).toFixed(1)}" width="${(bw - 4).toFixed(1)}" height="${h(v).toFixed(1)}" rx="3" fill="${r.result === 'win' ? 'var(--good)' : r.result === 'loss' ? 'var(--bad)' : 'var(--warn)'}"/><text x="${(x + (bw - 4) / 2).toFixed(1)}" y="${(H - 27 - h(v)).toFixed(1)}" text-anchor="middle" font-size="9" fill="var(--muted)">${v.toFixed(0)}</text>`; }).join('');
+  const ay = avg == null ? null : H - 24 - h(avg);
+  const line = ay === null ? '' : `<line x1="0" x2="${W}" y1="${ay}" y2="${ay}" stroke="var(--text)" stroke-dasharray="3 3" opacity="0.6"/>`;
+  return svg(W, H, bars + line + `<text x="4" y="${H - 3}" font-size="11" fill="var(--muted)">older</text><text x="${W - 4}" y="${H - 3}" text-anchor="end" font-size="11" fill="var(--muted)">newest</text>`, 'Elixir leaked in the last games');
 }
 
-// 9. Level distribution: share of cards at each "levels below max", opponents' cards vs mine.
-export function distCurve(opp, mine) {
-  const keys = [...Object.keys(opp || {}), ...Object.keys(mine || {})].map(Number);
-  if (!keys.length) return null;
-  const top = Math.max(5, ...keys), W = 320, H = 110, L = 6, bw = (W - L * 2) / (top + 1);
-  const norm = (h) => { const s = Object.values(h || {}).reduce((a, b) => a + b, 0) || 1; return Array.from({ length: top + 1 }, (_, g) => (h?.[g] || 0) / s); };
-  const a = norm(opp), b = norm(mine), max = Math.max(...a, ...b, 0.01);
-  const y = (v) => H - 18 - (v / max) * (H - 30);
-  const pts = (arr) => arr.map((v, g) => `${(L + bw * g + bw / 2).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  const labels = a.map((_, g) => `<text x="${(L + bw * g + bw / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle" font-size="9" fill="var(--muted)">${g === 0 ? 'max' : '-' + g}</text>`).join('');
-  return svg(W, H, `<polyline points="${pts(a)}" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="4 3"/><polyline points="${pts(b)}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>${labels}`, 'Card levels: you versus opponents');
+// 9. Level distribution as three buckets: share of cards that are maxed, 1-2 below, 3+ below.
+export function distBars(opp, mine) {
+  const share = (h) => { const e = Object.entries(h || {}).map(([k, v]) => [+k, v]); const n = e.reduce((a, [, v]) => a + v, 0);
+    if (!n) return null; const f = (fn) => e.filter(([k]) => fn(k)).reduce((a, [, v]) => a + v, 0) / n; return [f((k) => k === 0), f((k) => k >= 1 && k <= 2), f((k) => k >= 3)]; };
+  const o = share(opp), m = share(mine);
+  if (!o || !m) return null;
+  const row = (label, who, v, col) => `<div class="trow" style="grid-template-columns:64px 1fr 44px"><span class="small">${who}</span><div class="bar" style="height:12px"><i style="width:${Math.max(2, Math.round(v * 100))}%;background:${col}"></i></div><span class="small">${Math.round(v * 100)}%</span></div>`;
+  return ['At max level', '1–2 levels below', '3+ levels below'].map((l, i) => `<p style="margin:10px 0 2px"><b>${l}</b></p>${row(l, 'You', m[i], 'var(--accent)')}${row(l, 'Opponents', o[i], 'var(--muted)')}`).join('');
 }
 
 // 8. Collection grid: one cell per card, colored by levels below max (green = max).

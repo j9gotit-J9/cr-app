@@ -51,7 +51,7 @@ function leak(m) {
   const s = lo?.n >= MIN && hi?.n >= MIN
     ? `When you leak under 1 elixir you win <b>${pct(lo.wr)}</b> (${lo.n} games); at 5+ it is <b>${pct(hi.wr)}</b> (${hi.n}).`
     : `You leak <b>${(e.mineAvg ?? 0).toFixed(1)}</b> elixir a game on average; more games are needed to link it to results.`;
-  return block('Elixir leaked per game', s, leakBars(e.recent?.slice(0, 30), e.mineAvg), '<p class="muted small">Green = win, red = loss. Dashed line = your average.</p>');
+  return block('Elixir leaked per game', s, leakBars(e.recent, e.mineAvg), '<p class="muted small">Number on each bar is elixir leaked in that game (green win, red loss). Dashed line is your average over all games.</p>');
 }
 
 export function render({ data }) {
@@ -59,14 +59,14 @@ export function render({ data }) {
   if (!n) return `<h1>Trends</h1>${card('', notEnough('trends'))}`;
   const log = data.trophyLog || [];
   const j = log.length >= 3
-    ? `Season trophies now <b>${(log[log.length - 1].pol ?? log[log.length - 1].trophies)?.toLocaleString?.()}</b>. Dots are games (green win, red loss); shaded bands are play sessions.`
+    ? `Season trophies now <b>${(log[log.length - 1].pol ?? log[log.length - 1].trophies)?.toLocaleString?.()}</b>. The line is your last 7 days; each dot is a game (green win, red loss).`
     : 'Trophy points have only just started being saved, so the line fills in as you play.';
   return `<h1>Trends</h1>
     <p class="muted small" style="margin:-6px 2px 10px">${esc(data.scope?.name ?? '')} games · ${n} saved</p>
     ${block('Trophy journey', j, journey(log, r.curve))}
-    ${block('Best and worst hours', hourInsight(r.byHour), hourHeat(r.heatmap), '<p class="muted small">Rows are weekdays, columns are hours. Grey cells have too few games to judge.</p>')}
+    ${block('Best and worst hours', hourInsight(r.byHour), hourHeat(r.heatmap), '<p class="muted small">Numbers are win % in that 4-hour window. Blank cells have too few games to judge.</p>')}
     ${block('Tilt check', tiltInsight(r.sessions), '', tiltRows(r.sessions))}
-    ${block('How games end', tower(data.margins?.towerStrip), towerStrip(data.margins?.towerStrip), '<p class="muted small">Each column is a game, oldest left. Top squares: your towers still standing (green). Bottom: theirs (red). Bar color is the result.</p>')}
+    ${block('How games end', tower(data.margins?.towerStrip), towerStrip(data.margins?.towerStrip), '<p class="muted small">Last 12 games, oldest left. Filled squares are towers still standing: yours on top (green), theirs below (red). W/L is the result.</p>')}
     ${level(data.strength)}
     ${leak(data.margins)}`;
 }
