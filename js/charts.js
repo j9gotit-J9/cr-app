@@ -27,19 +27,19 @@ export function journey(log, curve) {
 
 // 3. Weekday x 4-hour window. The win rate is written in the cell; cells under minN games stay blank.
 export function hourHeat(heatmap, minN = 5) {
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], wins = ['12-4a', '4-8a', '8-12', '12-4p', '4-8p', '8-12a'];
-  const L = 34, cw = 47, ch = 28, W = L + 6 * cw;
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', 'All'], wins = ['12-4a', '4-8a', '8-12', '12-4p', '4-8p', '8-12a'];
+  const L = 34, cw = 47, ch = 28, W = L + 6 * cw, rowY = (d) => 20 + d * (ch + 3) + (d === 7 ? 8 : 0);
   let cells = '';
-  for (let d = 0; d < 7; d++) for (let w = 0; w < 6; w++) {
+  for (let d = 0; d < 8; d++) for (let w = 0; w < 6; w++) {
     const t = { n: 0, w: 0, l: 0 };
-    for (let h = w * 4; h < w * 4 + 4; h++) { const c = heatmap?.[`${d}-${h}`]; if (c) { t.n += c.n; t.w += c.w; t.l += c.l; } }
+    for (const dd of d === 7 ? [0, 1, 2, 3, 4, 5, 6] : [d]) for (let h = w * 4; h < w * 4 + 4; h++) { const c = heatmap?.[`${dd}-${h}`]; if (c) { t.n += c.n; t.w += c.w; t.l += c.l; } }
     const ok = t.n >= minN && t.w + t.l > 0, r = ok ? t.w / (t.w + t.l) : null;
-    cells += `<rect x="${L + w * cw}" y="${20 + d * (ch + 3)}" width="${cw - 3}" height="${ch}" rx="5" fill="${ok ? `hsl(${Math.round(r * 120)} 50% 30%)` : 'var(--line)'}" opacity="${ok ? 1 : 0.4}"/>`
-      + (ok ? `<text x="${L + w * cw + (cw - 3) / 2}" y="${20 + d * (ch + 3) + 18}" text-anchor="middle" font-size="12" font-weight="600" fill="#fff">${Math.round(r * 100)}</text>` : '');
+    cells += `<rect x="${L + w * cw}" y="${rowY(d)}" width="${cw - 3}" height="${ch}" rx="5" fill="${ok ? `hsl(${Math.round(r * 120)} 50% 30%)` : 'var(--line)'}" opacity="${ok ? 1 : 0.4}"/>`
+      + (ok ? `<text x="${L + w * cw + (cw - 3) / 2}" y="${rowY(d) + 18}" text-anchor="middle" font-size="12" font-weight="600" fill="#fff">${Math.round(r * 100)}</text>` : '');
   }
   const cols = wins.map((n, w) => `<text x="${L + w * cw + (cw - 3) / 2}" y="12" text-anchor="middle" font-size="10" fill="var(--muted)">${n}</text>`).join('');
-  const rows = days.map((n, d) => `<text x="0" y="${20 + d * (ch + 3) + 18}" font-size="11" fill="var(--muted)">${n}</text>`).join('');
-  return svg(W, 20 + 7 * (ch + 3), cols + rows + cells, 'Win rate by weekday and time of day');
+  const rows = days.map((n, d) => `<text x="0" y="${rowY(d) + 18}" font-size="11" ${d === 7 ? 'font-weight="700" fill="var(--text)"' : 'fill="var(--muted)"'}>${n}</text>`).join('');
+  return svg(W, rowY(7) + ch + 4, cols + rows + cells, 'Win rate by weekday and time of day');
 }
 
 // 2. Final tower state: last 12 games, oldest left. Top = your towers still standing, bottom = theirs.

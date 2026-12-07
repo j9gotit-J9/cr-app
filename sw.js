@@ -1,5 +1,5 @@
 // Offline shell: cache the app files; never touch GitHub API calls (data is cached by data.js).
-const CACHE = 'cr-shell-v15';
+const CACHE = 'cr-shell-v16';
 const FILES = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'sample.json',
   'js/app.js', 'js/data.js', 'js/decrypt.js', 'js/ui.js', 'js/screens/home.js', 'js/screens/settings.js', 'js/screens/more.js', 'js/screens/matches.js', 'js/screens/matchups.js', 'js/screens/decks.js', 'js/charts.js', 'js/screens/trends.js', 'js/screens/collection.js', 'js/screens/insights.js', 'js/updater.js', 'js/deckview.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
