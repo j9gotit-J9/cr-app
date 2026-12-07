@@ -23,6 +23,9 @@ export function render({ data, source, note, error }) {
         <button type="submit">Save and load</button>
         <button type="button" class="ghost" id="sample">Use sample data</button>
       </form>`)}
+    ${card('Let the app update itself', `<p class="small">WHY: GitHub's own timer has not been starting updates, so the app starts one when you open it (or tap <b>Update now</b> on Home). That needs one extra permission on your token. The token stays the same; you only edit it.</p>
+      <ol class="why small"><li>On github.com tap your profile picture, then <b>Settings</b>.</li><li>Scroll the left menu to the bottom and tap <b>Developer settings</b>.</li><li>Tap <b>Personal access tokens</b>, then <b>Fine-grained tokens</b>, then your token's name.</li><li>Tap <b>Edit</b> (top right).</li><li>Under <b>Repository permissions</b> tap <b>+ Add permissions</b> (or find the list), choose <b>Actions</b>, and set it to <b>Read and write</b>.</li><li>Tap <b>Update</b> at the bottom, then <b>Update</b> again to confirm.</li></ol>
+      <p class="muted small">This lets the token start and watch the update job on that one repo. It cannot read the secrets stored there.</p>`)}
     ${card('Credits', `<p class="legal">Card pictures belong to Supercell and load from its servers. This is unofficial fan content: not affiliated with, endorsed, sponsored or specifically approved by Supercell, and Supercell is not responsible for it. See Supercell's Fan Content Policy: supercell.com/fan-content-policy.</p>`)}
     ${card('How to read this app', `<p class="small muted">Every win rate shows how many games it rests on. Under 8 games the app says "not enough data yet". Deck types are rule-based approximations.</p>`)}
   `;

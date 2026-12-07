@@ -2,9 +2,13 @@
 import { actionList } from './insights.js';
 import { card, dots, spark, pct, range, record, tone, esc, dayKey, prettyDate, notEnough, trophyDay, seasonValue } from '../ui.js';
 
-export function render({ data }) {
+const ago = (iso) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
+
+export function bind({ onUpdate }) { document.getElementById('upd-btn')?.addEventListener('click', onUpdate); }
+
+export function render({ data, source }) {
   const r = data.results, tz = data.tz, curve = r.curve || [];
-  if (!curve.length) return `<h1>Home</h1>${card('', notEnough('your first matches') + `<p class="small muted">Matches are collected automatically every 30 minutes.</p>`)}`;
+  if (!curve.length) return `<h1>Home</h1>${card('', notEnough('your first matches') + `<p class="small muted">Matches are collected when you open the app and on a schedule.</p>`)}`;
 
   const today = dayKey(new Date().toISOString(), tz);
   const lastDay = dayKey(curve[curve.length - 1].t, tz);
@@ -26,8 +30,9 @@ export function render({ data }) {
   const counters = data.matchups?.counters || [];
   const top = counters.find((c) => c.label === 'hard counter') || counters.find((c) => c.label === 'early warning');
 
+  const fresh = source === 'sample' ? '' : `<div class="row" style="align-items:center;margin:-4px 2px 12px"><span class="muted small">Newest saved game: ${esc(ago(curve[curve.length - 1].t))}</span><button class="ghost" id="upd-btn" style="width:auto;min-height:44px;margin:0;flex:none;padding:0 14px">Update now</button></div>`;
   return `
-    <h1>Home</h1>
+    <h1>Home</h1>${fresh}
     ${data.scope ? `<p class="muted small" style="margin:-6px 2px 10px">${esc(data.scope.name)} games only${data.scope.ranked && data.scope.other ? ` · ${data.scope.other} other-mode games tracked separately` : ''}</p>` : ''}
     ${card(label, `
       <div class="row">

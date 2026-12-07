@@ -1,5 +1,6 @@
 // Matches list (grouped by day) and the per-match report.
-import { card, esc, pct, dayKey, prettyDate, notEnough, cardImg } from '../ui.js';
+import { card, esc, pct, dayKey, prettyDate, notEnough } from '../ui.js';
+import { deckGrid } from '../deckview.js';
 
 const WORD = { win: ['Win', 'good'], loss: ['Loss', 'bad'], draw: ['Draw', 'warn'] };
 const time = (iso, tz) => new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
@@ -36,13 +37,9 @@ function row(m, tz) {
 
 const avg = (cards) => { const x = cards.map((c) => c.l).filter((v) => typeof v === 'number'); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null; };
 
-function chips(cards, icons) {
-  return cards.map((c) => `<span class="chip">${cardImg(c.n, icons, c.f || '')}${c.f ? `<b class="f-${esc(c.f.replace('+', ''))}">${esc(c.f)}</b> ` : ''}${esc(c.n)}</span>`).join('');
-}
-
 function deck(title, d, icons) {
   const stats = [d.avg !== null ? `${d.avg} avg elixir` : null, d.cycle !== null ? `${d.cycle} cycle` : null].filter(Boolean).join(' · ');
-  return `<p style="margin:0 0 4px"><b>${esc(title)}</b> · ${esc(d.arch)}</p><p class="muted small" style="margin:0 0 6px">${esc(stats)}</p><div>${chips(d.cards, icons)}</div>`;
+  return `<p style="margin:0 0 4px"><b>${esc(title)}</b> · ${esc(d.arch)}</p><p class="muted small" style="margin:0 0 6px">${esc(stats)}</p>${deckGrid(d.cards, icons)}`;
 }
 
 // Bars show the towers still standing. The game lists only surviving princess towers.

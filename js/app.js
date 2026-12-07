@@ -10,6 +10,8 @@ import * as trends from './screens/trends.js';
 import * as collection from './screens/collection.js';
 import * as insights from './screens/insights.js';
 import { esc } from './ui.js';
+import { requestUpdate, markAttempt, due } from './updater.js';
+import { loadSettings } from './data.js';
 
 const ROUTES = { home, settings, more, matches, match: matches, matchups, decks, collection, trends, insights };
 const TAB_OF = { home: 'home', matches: 'matches', match: 'matches', matchups: 'matchups', decks: 'decks' };
@@ -23,6 +25,23 @@ async function reload() {
   draw();
 }
 async function loadSampleFallback() { return { data: await (await fetch('sample.json')).json(), source: 'sample', note: '' }; }
+
+// Small message bar at the top for update progress and problems.
+const toast = document.createElement('div');
+toast.id = 'toast'; toast.hidden = true; document.body.appendChild(toast);
+const say = (msg, kind = '') => { toast.hidden = !msg; toast.textContent = msg || ''; toast.className = kind; };
+let updating = false;
+async function update({ manual }) {
+  const st = loadSettings();
+  if (updating || !st.repo || !st.token || state.source === 'sample') return;
+  updating = true; markAttempt();
+  const r = await requestUpdate({ onStatus: say });
+  updating = false;
+  if (r.ok) { say('Updated.'); await reload(); setTimeout(() => say(''), 2500); return; }
+  if (r.reason === 'permission') say(manual ? 'Can\'t start an update: your token needs "Actions: Read and write". Steps are in Settings.' : '', 'err');
+  else say(manual ? (r.detail || 'Update failed.') : '', 'err');
+  if (manual) setTimeout(() => say(''), 7000); else say('');
+}
 
 function draw() {
   if (!state.data) { app.innerHTML = '<p class="muted">Loading…</p>'; return; }
@@ -38,6 +57,7 @@ function draw() {
   if (mod.bind) mod.bind({
     onSave: async (s) => { saveSettings(s); app.innerHTML = '<p class="muted">Loading your data…</p>'; await reload(); if (!state.error) location.hash = '#/home'; },
     onSample: async () => { clearReal(); await reload(); },
+    onUpdate: () => update({ manual: true }),
   });
 }
 
@@ -45,4 +65,7 @@ function draw() {
 window.addEventListener('error', (e) => { if (e.target?.classList?.contains('ci')) e.target.style.display = 'none'; }, true);
 window.addEventListener('hashchange', draw);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
-reload().catch((e) => { app.innerHTML = `<div class="banner err">${esc(e.message)}</div>`; });
+// Ask for fresh data when the app opens or returns to the front (at most every 20 minutes).
+const auto = () => { if (due()) update({ manual: false }); };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') auto(); });
+reload().then(auto).catch((e) => { app.innerHTML = `<div class="banner err">${esc(e.message)}</div>`; });
