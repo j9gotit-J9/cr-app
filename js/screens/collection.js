@@ -1,6 +1,6 @@
 // Collection: how my card levels compare with the opponents I face, what to upgrade, what is missing.
 import { card, esc, pct, notEnough, spark } from '../ui.js';
-import { distCurve, gapColor } from '../charts.js';
+import { distBars, gapColor } from '../charts.js';
 
 const bar = (v, col = 'var(--accent)') => `<div class="bar"><i style="width:${Math.max(3, Math.min(100, Math.round(v * 100)))}%;background:${col}"></i></div>`;
 const rows = (items) => items.map((x) => `<div class="crow"><div class="top"><b>${esc(x.name)}</b><span class="small">${x.right}</span></div>${x.bar || ''}<div class="small muted">${x.note}</div></div>`).join('');
@@ -39,10 +39,10 @@ export function render({ data }) {
     ? `<p class="insight">Each unlock is worth +5 Collection Level. Ranked by how often <i>you</i> play the card, then how often opponents bring that form.</p>${rows(miss.map((m) => ({ name: `${m.kind} ${m.name}`, right: `${m.used}× in your decks`, note: `Opponents had it ${m.oppSeen} times in ${m.oppN} games with the card` })))}`
     : '<p class="muted">No missing Evo or Hero unlocks found.</p>');
 
-  const dist = card('Level distribution', `<p class="insight">Dashed grey = opponents' cards, blue = yours, by levels below max. ${maxed} of your ${c.cards.length} cards are maxed; ${low} are 3+ levels down.</p>${distCurve(c.oppGapHist, c.myGapHist) || notEnough('the distribution')}`);
+  const dist = card('Level distribution', `<p class="insight">${maxed} of your ${c.cards.length} cards are maxed and ${low} are 3+ levels below max. Blue is you, grey is the opponents you faced.</p>${distBars(c.oppGapHist, c.myGapHist) || notEnough('the distribution')}`);
 
-  const sorted = [...c.cards].sort((a, b) => b.gap - a.gap || a.name.localeCompare(b.name));
-  const grid = card('Every card', `<p class="insight">Greener = closer to max level. Number is levels below max.</p>
+  const sorted = c.cards.filter((x) => !x.maxed).sort((a, b) => b.gap - a.gap || a.name.localeCompare(b.name));
+  const grid = card('Cards still to level', `<p class="insight">${maxed} cards are already maxed and left out. Greener = closer to max; the number is levels below max.</p>
     <div class="grid" style="grid-template-columns:repeat(4,1fr)">${sorted.map((x) => `<div class="c" style="background:${gapColor(x.gap)};flex-direction:column;line-height:1.15;padding:4px 2px"><span style="font-size:11px">${esc(x.name)}</span><span style="opacity:.8">${x.maxed ? 'max' : '-' + x.gap}</span></div>`).join('')}</div>`);
 
   return `<h1>Collection</h1>${summary}${card('Progress over time', pr)}${weakCard}${upCard}${missCard}${dist}${grid}`;
