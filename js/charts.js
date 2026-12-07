@@ -67,3 +67,19 @@ export function leakBars(recent, avg) {
   const line = avg !== null && avg !== undefined ? `<line x1="14" x2="${W}" y1="${y(avg)}" y2="${y(avg)}" stroke="var(--text)" stroke-dasharray="3 3" opacity="0.6"/><text x="${W}" y="${y(avg) - 3}" text-anchor="end" font-size="9" fill="var(--muted)">avg ${avg.toFixed(1)}</text>` : '';
   return svg(W, H, bars + line + `<text x="0" y="${H - 2}" font-size="9" fill="var(--muted)">older</text><text x="${W}" y="${H - 2}" text-anchor="end" font-size="9" fill="var(--muted)">newest</text>`, 'Elixir leaked per game');
 }
+
+// 9. Level distribution: share of cards at each "levels below max", opponents' cards vs mine.
+export function distCurve(opp, mine) {
+  const keys = [...Object.keys(opp || {}), ...Object.keys(mine || {})].map(Number);
+  if (!keys.length) return null;
+  const top = Math.max(5, ...keys), W = 320, H = 110, L = 6, bw = (W - L * 2) / (top + 1);
+  const norm = (h) => { const s = Object.values(h || {}).reduce((a, b) => a + b, 0) || 1; return Array.from({ length: top + 1 }, (_, g) => (h?.[g] || 0) / s); };
+  const a = norm(opp), b = norm(mine), max = Math.max(...a, ...b, 0.01);
+  const y = (v) => H - 18 - (v / max) * (H - 30);
+  const pts = (arr) => arr.map((v, g) => `${(L + bw * g + bw / 2).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const labels = a.map((_, g) => `<text x="${(L + bw * g + bw / 2).toFixed(1)}" y="${H - 4}" text-anchor="middle" font-size="9" fill="var(--muted)">${g === 0 ? 'max' : '-' + g}</text>`).join('');
+  return svg(W, H, `<polyline points="${pts(a)}" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="4 3"/><polyline points="${pts(b)}" fill="none" stroke="var(--accent)" stroke-width="2.5"/>${labels}`, 'Card levels: you versus opponents');
+}
+
+// 8. Collection grid: one cell per card, colored by levels below max (green = max).
+export function gapColor(gap) { return `hsl(${Math.max(0, 125 - gap * 32)} 45% 28%)`; }
