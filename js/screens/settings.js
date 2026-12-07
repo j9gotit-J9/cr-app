@@ -10,7 +10,7 @@ export function render({ data, source, note, error }) {
   return `
     <h1>Settings</h1>
     ${error ? `<div class="banner err">${esc(error)}</div>` : ''}
-    ${card('Data', `<p>${status}</p><p class="muted small">${data.counts.battles} matches stored · ${data.counts.snapshots} collection snapshots.</p>`)}
+    ${card('Data', `<p>${status}</p><p class="muted small">${data.counts.battles} matches stored · ${data.counts.snapshots} collection snapshots · data format v${data.v ?? '?'}.</p>`)}
     ${card('Connect your data', `
       <p class="muted small">Entered once, saved only on this phone. The token needs read-only access to one repo.</p>
       <form id="conn" autocomplete="off">
@@ -26,6 +26,14 @@ export function render({ data, source, note, error }) {
     ${card('Let the app update itself', `<p class="small">WHY: GitHub's own timer has not been starting updates, so the app starts one when you open it (or tap <b>Update now</b> on Home). That needs one extra permission on your token. The token stays the same; you only edit it.</p>
       <ol class="why small"><li>On github.com tap your profile picture, then <b>Settings</b>.</li><li>Scroll the left menu to the bottom and tap <b>Developer settings</b>.</li><li>Tap <b>Personal access tokens</b>, then <b>Fine-grained tokens</b>, then your token's name.</li><li>Tap <b>Edit</b> (top right).</li><li>Under <b>Repository permissions</b> tap <b>+ Add permissions</b> (or find the list), choose <b>Actions</b>, and set it to <b>Read and write</b>.</li><li>Tap <b>Update</b> at the bottom, then <b>Update</b> again to confirm.</li></ol>
       <p class="muted small">This lets the token start and watch the update job on that one repo. It cannot read the secrets stored there.</p>`)}
+    ${card('If something looks wrong', `<p class="small"><b>Numbers look old.</b> Tap <b>Update now</b> on Home and wait about 40 seconds. WHY: the app only shows the last copy GitHub saved, and an update refreshes it.</p>
+      <p class="small"><b>"Wrong password".</b> The data password must be exactly the one you set when you set this up. Retype it above and tap Save and load.</p>
+      <p class="small"><b>"GitHub rejected the token".</b> Fine-grained tokens expire. Make a new one (same steps as before: read-only Contents on your data repo, plus Actions read and write), paste it above and tap Save and load.</p>
+      <p class="small"><b>Update fails or never finishes.</b> Open the update job on GitHub and read the red line: ${s.repo ? `<a href="https://github.com/${esc(s.repo)}/actions" style="color:var(--accent)">your Actions page</a>` : 'your repo\'s Actions page'}. Tap the newest run, then <b>collect</b>. Send me that line.</p>
+      <p class="small"><b>A card has no picture.</b> Pictures load from Supercell's servers, so they need a connection. The card's name is always shown.</p>
+      <p class="muted small">Your matches are stored encrypted in your private GitHub repo. Nothing about you is in this public app.</p>`)}
+    ${card('How it works', `<ol class="why small"><li>GitHub reads your Clash Royale battle log through the official API and saves new games, encrypted.</li><li>It computes the numbers (win rates with their plausible ranges, matchups, collection levels) and saves them, still encrypted.</li><li>This app downloads that file and unlocks it on your phone with your password.</li></ol>
+      <p class="muted small">The game only keeps your last 25 or so battles, so games are saved as they happen and older ones can't be recovered. Opponents are never stored by name.</p>`)}
     ${card('Credits', `<p class="legal">Card pictures belong to Supercell and load from its servers. This is unofficial fan content: not affiliated with, endorsed, sponsored or specifically approved by Supercell, and Supercell is not responsible for it. See Supercell's Fan Content Policy: supercell.com/fan-content-policy.</p>`)}
     ${card('How to read this app', `<p class="small muted">Every win rate shows how many games it rests on. Under 8 games the app says "not enough data yet". Deck types are rule-based approximations.</p>`)}
   `;
