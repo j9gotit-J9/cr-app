@@ -8,9 +8,10 @@ import * as matchups from './screens/matchups.js';
 import * as decks from './screens/decks.js';
 import * as trends from './screens/trends.js';
 import * as collection from './screens/collection.js';
+import * as insights from './screens/insights.js';
 import { esc } from './ui.js';
 
-const ROUTES = { home, settings, more, matches, match: matches, matchups, decks, collection, trends, insights: more };
+const ROUTES = { home, settings, more, matches, match: matches, matchups, decks, collection, trends, insights };
 const TAB_OF = { home: 'home', matches: 'matches', match: 'matches', matchups: 'matchups', decks: 'decks' };
 const state = { data: null, source: 'sample', note: '', error: '' };
 const app = document.getElementById('app');
