@@ -1,11 +1,24 @@
 // Matches list (grouped by day) and the per-match report.
 import { card, esc, pct, dayKey, prettyDate, notEnough } from '../ui.js';
 import { deckGrid } from '../deckview.js';
+import { drawMatch, shareCanvas } from '../share.js';
+
+let DATA = null;
+export function bind() {
+  document.getElementById('share-btn')?.addEventListener('click', async (e) => {
+    const id = decodeURIComponent(location.hash.split('/')[2] || ''), m = DATA?.matches?.find((x) => x.id === id);
+    if (!m) return;
+    const b = e.currentTarget; b.disabled = true;
+    try { const r = await shareCanvas(drawMatch(m, DATA.tz, prettyDate, time), 'match-report.png'); b.textContent = r === 'saved' ? 'Saved to your downloads' : 'Share as picture'; } catch (err) { b.textContent = err.message; }
+    b.disabled = false;
+  });
+}
 
 const WORD = { win: ['Win', 'good'], loss: ['Loss', 'bad'], draw: ['Draw', 'warn'] };
 const time = (iso, tz) => new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 
 export function render({ data, route, arg }) {
+  DATA = data;
   const matches = data.matches || [];
   if (route === 'match') {
     const m = matches.find((x) => x.id === arg);
@@ -67,5 +80,6 @@ function report(m, data) {
     ${card('Towers at the end', `${towers('Your towers', m.towers.me, data.towerMax, m.score[1])}${towers('Their towers', m.towers.opp, data.towerMax, m.score[0])}
       <p class="muted small" style="margin-top:10px">Closest view of the tower fight the data allows: the final state only.</p>`)}
     ${card('Strength and elixir', `<p>${esc(gapTxt)}</p><p>${esc(leakTxt)}</p>`)}
+    <button class="btn" id="share-btn" style="width:100%;margin:6px 0 14px">Share as picture</button>
   `;
 }

@@ -1,13 +1,16 @@
 // Home: today's (or last session's) summary, form, trophies, collection level, top problem.
 import { actionList } from './insights.js';
-import { weeklyCard } from './weekly.js';
+import { weeklyCard, bindWeekly } from './weekly.js';
+
+let WEEK = null;
 import { card, dots, spark, pct, range, record, tone, esc, dayKey, prettyDate, notEnough, trophyDay, seasonValue } from '../ui.js';
 
 const ago = (iso) => { const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
 
-export function bind({ onUpdate }) { document.getElementById('upd-btn')?.addEventListener('click', onUpdate); }
+export function bind({ onUpdate }) { document.getElementById('upd-btn')?.addEventListener('click', onUpdate); bindWeekly(WEEK); }
 
 export function render({ data, source }) {
+  WEEK = data.weekly;
   const r = data.results, tz = data.tz, curve = r.curve || [];
   if (!curve.length) return `<h1>Home</h1>${card('', notEnough('your first matches') + `<p class="small muted">Matches are collected when you open the app and on a schedule.</p>`)}`;
 

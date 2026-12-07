@@ -1,5 +1,14 @@
 // "This week" card for Home: last 7 days against the 7 before, with honest minimums per line.
 import { card, esc, pct } from '../ui.js';
+import { drawWeek, shareCanvas } from '../share.js';
+
+export function bindWeekly(w) {
+  document.getElementById('share-week')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget; b.disabled = true;
+    try { const r = await shareCanvas(drawWeek(w, pct), 'my-week.png'); b.textContent = r === 'saved' ? 'Saved to your downloads' : 'Share as picture'; } catch (err) { b.textContent = err.message; }
+    b.disabled = false;
+  });
+}
 
 const hr = (h) => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;
 const small = (n) => (n < 10 ? ' <span class="warn small">small sample</span>' : '');
@@ -17,5 +26,6 @@ export function weeklyCard(w) {
   if (w.trophyDelta !== null) rows.push(`<p>Trophies this week: <b class="${w.trophyDelta >= 0 ? 'good' : 'bad'}">${w.trophyDelta >= 0 ? '+' : ''}${w.trophyDelta}</b></p>`);
   return card('This week', `<div class="row"><div><div class="big">${w.w}–${w.l}</div><div class="muted small">${w.games} games · ${w.daysPlayed} day${w.daysPlayed === 1 ? '' : 's'}</div></div><div><div class="mid">${pct(w.wr)}</div><div class="muted small">range ${pct(w.lo)}–${pct(w.hi)}</div></div></div>
     <div style="margin-top:10px">${rows.join('')}</div>
-    <p class="muted small">Last 7 days. Picks need ${w.minPick}+ games with that deck or opponent type.</p>`);
+    <p class="muted small">Last 7 days. Picks need ${w.minPick}+ games with that deck or opponent type.</p>
+    <button class="btn" id="share-week" style="width:100%;margin-top:6px">Share as picture</button>`);
 }
