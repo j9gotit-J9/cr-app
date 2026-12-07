@@ -69,3 +69,13 @@ export function rangeBar(t) {
   const col = t.hi < 0.5 ? 'var(--bad)' : t.lo > 0.5 ? 'var(--good)' : 'var(--muted)';
   return `<div class="rbar" role="img" aria-label="${pct(t.wr)}, range ${pct(t.lo)} to ${pct(t.hi)}"><i class="band" style="left:${lo}%;width:${w}%;background:${col}"></i><i class="dotm" style="left:${at}%"></i><i class="mid"></i></div>`;
 }
+
+// Card picture from Supercell's own asset host (addresses come from the official card list).
+// form: 'Evo' | 'Hero' | 'Evo+Hero' | '' ; falls back to the plain picture, or nothing (text stays).
+const OK = /^https:\/\/api-assets\.clashroyale\.com\//;
+export function cardImg(name, icons, form = '', cls = 'ci') {
+  const e = icons?.[name];
+  if (!e) return '';
+  const u = (form.includes('Hero') && e.h) || (form.includes('Evo') && e.e) || e.m;
+  return u && OK.test(u) ? `<img class="${cls}" src="${esc(u)}" alt="" loading="lazy" decoding="async">` : '';
+}
