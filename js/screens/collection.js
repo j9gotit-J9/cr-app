@@ -1,5 +1,5 @@
 // Collection: how my card levels compare with the opponents I face, what to upgrade, what is missing.
-import { card, esc, pct, notEnough, spark } from '../ui.js';
+import { card, esc, pct, notEnough, spark, cardImg } from '../ui.js';
 import { distBars, gapColor } from '../charts.js';
 
 const bar = (v, col = 'var(--accent)') => `<div class="bar"><i style="width:${Math.max(3, Math.min(100, Math.round(v * 100)))}%;background:${col}"></i></div>`;
@@ -43,7 +43,7 @@ export function render({ data }) {
 
   const sorted = c.cards.filter((x) => !x.maxed).sort((a, b) => b.gap - a.gap || a.name.localeCompare(b.name));
   const grid = card('Cards still to level', `<p class="insight">${maxed} cards are already maxed and left out. Greener = closer to max; the number is levels below max.</p>
-    <div class="grid" style="grid-template-columns:repeat(4,1fr)">${sorted.map((x) => `<div class="c" style="background:${gapColor(x.gap)};flex-direction:column;line-height:1.15;padding:4px 2px"><span style="font-size:11px">${esc(x.name)}</span><span style="opacity:.8">${x.maxed ? 'max' : '-' + x.gap}</span></div>`).join('')}</div>`);
+    <div class="grid" style="grid-template-columns:repeat(4,1fr)">${sorted.map((x) => `<div class="c" style="background:${gapColor(x.gap)};flex-direction:column;line-height:1.15;padding:6px 2px">${cardImg(x.name, data.icons, '', 'ci lg')}<span style="font-size:11px">${esc(x.name)}</span><span style="opacity:.8">${x.maxed ? 'max' : '-' + x.gap}</span></div>`).join('')}</div>`);
 
   return `<h1>Collection</h1>${summary}${card('Progress over time', pr)}${weakCard}${upCard}${missCard}${dist}${grid}`;
 }

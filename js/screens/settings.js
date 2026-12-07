@@ -23,6 +23,7 @@ export function render({ data, source, note, error }) {
         <button type="submit">Save and load</button>
         <button type="button" class="ghost" id="sample">Use sample data</button>
       </form>`)}
+    ${card('Credits', `<p class="legal">Card pictures belong to Supercell and load from its servers. This is unofficial fan content: not affiliated with, endorsed, sponsored or specifically approved by Supercell, and Supercell is not responsible for it. See Supercell's Fan Content Policy: supercell.com/fan-content-policy.</p>`)}
     ${card('How to read this app', `<p class="small muted">Every win rate shows how many games it rests on. Under 8 games the app says "not enough data yet". Deck types are rule-based approximations.</p>`)}
   `;
 }

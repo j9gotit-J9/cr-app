@@ -1,5 +1,5 @@
 // Matches list (grouped by day) and the per-match report.
-import { card, esc, pct, dayKey, prettyDate, notEnough } from '../ui.js';
+import { card, esc, pct, dayKey, prettyDate, notEnough, cardImg } from '../ui.js';
 
 const WORD = { win: ['Win', 'good'], loss: ['Loss', 'bad'], draw: ['Draw', 'warn'] };
 const time = (iso, tz) => new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
@@ -36,13 +36,13 @@ function row(m, tz) {
 
 const avg = (cards) => { const x = cards.map((c) => c.l).filter((v) => typeof v === 'number'); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null; };
 
-function chips(cards) {
-  return cards.map((c) => `<span class="chip">${c.f ? `<b class="f-${esc(c.f.replace('+', ''))}">${esc(c.f)}</b> ` : ''}${esc(c.n)}</span>`).join('');
+function chips(cards, icons) {
+  return cards.map((c) => `<span class="chip">${cardImg(c.n, icons, c.f || '')}${c.f ? `<b class="f-${esc(c.f.replace('+', ''))}">${esc(c.f)}</b> ` : ''}${esc(c.n)}</span>`).join('');
 }
 
-function deck(title, d) {
+function deck(title, d, icons) {
   const stats = [d.avg !== null ? `${d.avg} avg elixir` : null, d.cycle !== null ? `${d.cycle} cycle` : null].filter(Boolean).join(' · ');
-  return `<p style="margin:0 0 4px"><b>${esc(title)}</b> · ${esc(d.arch)}</p><p class="muted small" style="margin:0 0 6px">${esc(stats)}</p><div>${chips(d.cards)}</div>`;
+  return `<p style="margin:0 0 4px"><b>${esc(title)}</b> · ${esc(d.arch)}</p><p class="muted small" style="margin:0 0 6px">${esc(stats)}</p><div>${chips(d.cards, icons)}</div>`;
 }
 
 // Bars show the towers still standing. The game lists only surviving princess towers.
@@ -66,7 +66,7 @@ function report(m, data) {
     <p class="muted small" style="margin:-6px 2px 12px">${esc(prettyDate(m.t, tz))}, ${esc(time(m.t, tz))} · ${esc(m.mode || '')} · game ${m.game} of session</p>
     ${card('What the data shows', `<ul class="why">${m.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
       <p class="muted small">The game gives no in-match timeline, so these are factors that stand out, not proof of what decided it.</p>`)}
-    ${card('Decks', `${deck('You', m.me.cards.length ? m.me : { ...m.me, cards: [] })}<hr class="sep">${deck('Opponent', m.opp)}`)}
+    ${card('Decks', `${deck('You', m.me.cards.length ? m.me : { ...m.me, cards: [] }, data.icons)}<hr class="sep">${deck('Opponent', m.opp, data.icons)}`)}
     ${card('Towers at the end', `${towers('Your towers', m.towers.me, data.towerMax, m.score[1])}${towers('Their towers', m.towers.opp, data.towerMax, m.score[0])}
       <p class="muted small" style="margin-top:10px">Closest view of the tower fight the data allows: the final state only.</p>`)}
     ${card('Strength and elixir', `<p>${esc(gapTxt)}</p><p>${esc(leakTxt)}</p>`)}

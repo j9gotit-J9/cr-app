@@ -1,11 +1,12 @@
 // Matchups: counter ladder, deck-type table, heatmap of my deck type vs theirs, evo/hero, card search.
-import { card, esc, pct, range, record, rangeBar, heat, notEnough } from '../ui.js';
+import { card, esc, pct, range, record, rangeBar, heat, notEnough, cardImg } from '../ui.js';
 
 let all = {};
+let ICONS = {};
 
 function crow(name, t, label) {
   const cls = label === 'hard counter' ? 'bad' : label === 'early warning' || label === 'leaning against me' ? 'warn' : '';
-  return `<div class="crow"><div class="top"><b>${esc(name)}</b><span class="small">${record(t)} · ${pct(t.wr)} <span class="muted">(${t.n} games)</span></span></div>${rangeBar(t)}<div class="small ${cls}">${label ? esc(label) + ' · ' : ''}<span class="muted">range ${range(t)}</span></div></div>`;
+  return `<div class="crow"><div class="top"><b class="nm">${cardImg(name, ICONS)}${esc(name)}</b><span class="small">${record(t)} · ${pct(t.wr)} <span class="muted">(${t.n} games)</span></span></div>${rangeBar(t)}<div class="small ${cls}">${label ? esc(label) + ' · ' : ''}<span class="muted">range ${range(t)}</span></div></div>`;
 }
 
 function searchRows(q) {
@@ -26,6 +27,7 @@ function heatmap(matrix, byOpp) {
 }
 
 export function render({ data }) {
+  ICONS = data.icons || {};
   const m = data.matchups;
   if (!m || !m.sample) return `<h1>Matchups</h1>${card('', notEnough('matchups'))}`;
   all = m.allOppCards || {};

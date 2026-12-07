@@ -41,6 +41,8 @@ function draw() {
   });
 }
 
+// A picture that fails to load (offline, blocked) just disappears; the card name text is always there.
+window.addEventListener('error', (e) => { if (e.target?.classList?.contains('ci')) e.target.style.display = 'none'; }, true);
 window.addEventListener('hashchange', draw);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 reload().catch((e) => { app.innerHTML = `<div class="banner err">${esc(e.message)}</div>`; });

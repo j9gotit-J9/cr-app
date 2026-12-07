@@ -1,8 +1,9 @@
 // Decks: win rate per deck, per-card results, and card-pair/trio synergy.
 import { radar, synergyMatrix } from '../charts.js';
-import { card, esc, pct, range, record, rangeBar, notEnough } from '../ui.js';
+import { card, esc, pct, range, record, rangeBar, notEnough, cardImg } from '../ui.js';
 
-const chip = (n) => `<span class="chip">${esc(n)}</span>`;
+let ICONS = {};
+const chip = (n) => `<span class="chip">${cardImg(n, ICONS)}${esc(n)}</span>`;
 
 function deckCard(d) {
   const best = Object.entries(d.vsArchetype).filter(([, t]) => t.n >= 5).sort((a, b) => b[1].wr - a[1].wr);
@@ -20,10 +21,11 @@ function comboRows(rows, empty) {
 
 export function render({ data }) {
   const d = data.decks;
+  ICONS = data.icons || {};
   if (!d || !d.sample) return `<h1>Decks</h1>${card('', notEnough('decks'))}`;
   const up = d.byCard.filter((r) => (r.vsOverall ?? 0) > 0).sort((a, b) => b.vsOverall - a.vsOverall).slice(0, 5);
   const down = d.byCard.filter((r) => (r.vsOverall ?? 0) < 0).sort((a, b) => a.vsOverall - b.vsOverall).slice(0, 5);
-  const row = (r) => `<div class="crow"><div class="top"><b>${esc(r.name)}</b><span class="small ${r.vsOverall >= 0 ? 'good' : 'bad'}">${r.vsOverall >= 0 ? '+' : ''}${(r.vsOverall * 100).toFixed(0)} pts <span class="muted">(${r.n} games)</span></span></div></div>`;
+  const row = (r) => `<div class="crow"><div class="top"><b class="nm">${cardImg(r.name, data.icons)}${esc(r.name)}</b><span class="small ${r.vsOverall >= 0 ? 'good' : 'bad'}">${r.vsOverall >= 0 ? '+' : ''}${(r.vsOverall * 100).toFixed(0)} pts <span class="muted">(${r.n} games)</span></span></div></div>`;
   const s = d.synergy;
   return `<h1>Decks</h1>
     <p class="muted small" style="margin:-6px 2px 10px">${d.sample} ${esc(data.scope?.name ?? '')} games. Same 8 cards = same deck.</p>
