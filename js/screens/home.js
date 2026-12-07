@@ -27,6 +27,7 @@ export function render({ data }) {
 
   return `
     <h1>Home</h1>
+    ${data.scope ? `<p class="muted small" style="margin:-6px 2px 10px">${esc(data.scope.name)} games only${data.scope.ranked && data.scope.other ? ` · ${data.scope.other} other-mode games tracked separately` : ''}</p>` : ''}
     ${card(label, `
       <div class="row">
         <div><div class="big ${wt.cls}">${t ? record(t) : '–'}</div><div class="muted small">wins–losses</div></div>
