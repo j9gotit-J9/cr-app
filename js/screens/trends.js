@@ -40,6 +40,8 @@ function level(st) {
   const rows = Object.entries(e).filter(([, t]) => t.n > 0);
   const even = e['Even'], up = e['Much higher level'] || e['Higher level'];
   let s = 'Not enough games in each level bracket yet to compare.';
+  const short = [even && ['even levels', even], up && ['a level edge', up]].filter((x) => x && x[1].n < MIN);
+  if (rows.length && short.length) s = `Not enough games yet to compare: ${short.map(([k, t]) => `${k} has ${t.n}, and ${MIN} are needed`).join('; ')}.`;
   if (even?.n >= MIN && up?.n >= MIN) s = `With a level edge you win <b>${pct(up.wr)}</b> (${up.n} games); at even levels <b>${pct(even.wr)}</b> (${even.n}). ${up.lo > even.hi ? 'Levels clearly matter for you.' : 'The ranges overlap, so the edge is not proven yet.'}`;
   const bars = rows.map(([k, t]) => `<div class="crow"><div class="top"><b>${esc(k)}</b><span class="small">${record(t)} · ${pct(t.wr)} <span class="muted">(${t.n})</span></span></div>${rangeBar(t)}<div class="small muted">range ${range(t)}</div></div>`).join('');
   return block('Level advantage', s, rows.length ? bars : '');
@@ -64,8 +66,8 @@ export function render({ data }) {
     : 'Trophy points have only just started being saved, so the line fills in as you play.';
   return `<h1>Trends</h1>
     <p class="muted small" style="margin:-6px 2px 10px">${esc(data.scope?.name ?? '')} games · ${n} saved</p>
-    ${block('Trophy journey', j, journey(log, r.curve))}
-    ${block('Best and worst hours', hourInsight(r.byHour), hourHeat(r.heatmap), '<p class="muted small">Numbers are win % in that 4-hour window. Blank cells have too few games to judge.</p>')}
+    ${block('Trophy journey', j, journey(log, r.curve) || '')}
+    ${block('Best and worst hours', hourInsight(r.byHour), hourHeat(r.heatmap), '<p class="muted small">Numbers are win % in that 4-hour window. The bottom row (All) combines every weekday and is what the sentence above uses. Blank cells have too few games to judge.</p>')}
     ${block('Tilt check', tiltInsight(r.sessions), '', tiltRows(r.sessions))}
     ${block('How games end', tower(data.margins?.towerStrip), towerStrip(data.margins?.towerStrip), '<p class="muted small">Last 12 games, oldest left. Filled squares are towers still standing: yours on top (green), theirs below (red). W/L is the result.</p>')}
     ${level(data.strength)}
