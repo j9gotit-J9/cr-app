@@ -46,3 +46,13 @@ svg.spark { width: 100%; height: 64px; display: block; }
 .why { margin: 0 0 10px; padding-left: 20px; } .why li { margin: 0 0 6px; }
 .trow { display: grid; grid-template-columns: 76px 1fr 52px; align-items: center; gap: 8px; min-height: 26px; }
 .bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.rbar { position: relative; height: 12px; background: var(--line); border-radius: 6px; margin: 6px 0 2px; }
+.rbar .band { position: absolute; top: 3px; height: 6px; border-radius: 3px; opacity: 0.55; }
+.rbar .dotm { position: absolute; top: 0; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: var(--text); }
+.rbar .mid { position: absolute; left: 50%; top: -2px; width: 1px; height: 16px; background: #5b6a79; }
+.crow { padding: 10px 0; border-top: 1px solid var(--line); } .crow:first-child { border-top: 0; }
+.crow .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.grid { display: grid; gap: 3px; } .grid .c { min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 6px; font-size: 12px; font-weight: 600; text-align: center; }
+.grid .h { font-size: 11px; color: var(--muted); min-height: 30px; font-weight: 600; text-align: center; display: flex; align-items: flex-end; justify-content: center; }
+.grid .r { font-size: 12px; color: var(--text); justify-content: flex-start; font-weight: 600; }
+input.search { margin-bottom: 8px; }

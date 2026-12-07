@@ -1,0 +1,51 @@
+// Matchups: counter ladder, deck-type table, heatmap of my deck type vs theirs, evo/hero, card search.
+import { card, esc, pct, range, record, rangeBar, heat, notEnough } from '../ui.js';
+
+let all = {};
+
+function crow(name, t, label) {
+  const cls = label === 'hard counter' ? 'bad' : label === 'early warning' || label === 'leaning against me' ? 'warn' : '';
+  return `<div class="crow"><div class="top"><b>${esc(name)}</b><span class="small">${record(t)} · ${pct(t.wr)} <span class="muted">(${t.n} games)</span></span></div>${rangeBar(t)}<div class="small ${cls}">${label ? esc(label) + ' · ' : ''}<span class="muted">range ${range(t)}</span></div></div>`;
+}
+
+function searchRows(q) {
+  const rows = Object.entries(all).filter(([n]) => n.toLowerCase().includes(q.toLowerCase())).sort((a, b) => b[1].n - a[1].n).slice(0, 12);
+  return rows.length ? rows.map(([n, t]) => crow(n, t, t.n < 8 ? 'not enough data yet' : '')).join('') : '<p class="muted small">No card matches.</p>';
+}
+
+function heatmap(matrix, byOpp) {
+  const cols = Object.entries(byOpp).sort((a, b) => b[1].n - a[1].n).slice(0, 6).map(([k]) => k);
+  const rowsMap = {};
+  for (const [k, t] of Object.entries(matrix)) { const [me, opp] = k.split('|'); (rowsMap[me] ||= { n: 0, cells: {} }); rowsMap[me].n += t.n; rowsMap[me].cells[opp] = t; }
+  const rows = Object.entries(rowsMap).sort((a, b) => b[1].n - a[1].n).slice(0, 4);
+  if (!rows.length || !cols.length) return notEnough('a deck-type heatmap');
+  const tpl = `grid-template-columns: 74px repeat(${cols.length}, 1fr)`;
+  return `<div class="grid" style="${tpl}"><div></div>${cols.map((c) => `<div class="h">${esc(c)}</div>`).join('')}
+    ${rows.map(([me, r]) => `<div class="c r">${esc(me)}</div>${cols.map((c) => { const t = r.cells[c]; return t ? `<div class="c" style="${heat(t.wr, t.n)}" title="${t.n} games">${t.n >= 5 ? Math.round(t.wr * 100) : '·'}</div>` : '<div class="c" style="background:#141a22"></div>'; }).join('')}`).join('')}</div>
+    <p class="muted small" style="margin-top:8px">Win % by your deck type (rows) against theirs (columns). Grey dots mean under 5 games.</p>`;
+}
+
+export function render({ data }) {
+  const m = data.matchups;
+  if (!m || !m.sample) return `<h1>Matchups</h1>${card('', notEnough('matchups'))}`;
+  all = m.allOppCards || {};
+  const flagged = m.counters.filter((r) => r.label !== 'no clear problem').slice(0, 8);
+  const worst = flagged.length ? flagged : m.counters.slice(0, 3);
+  const best = Object.entries(all).filter(([, t]) => t.n >= 8).sort((a, b) => b[1].wr - a[1].wr).slice(0, 5);
+  const arch = Object.entries(m.byOppArchetype).filter(([, t]) => t.n >= 3).sort((a, b) => b[1].n - a[1].n);
+  const evo = Object.entries(m.anyEvo);
+  return `<h1>Matchups</h1>
+    <p class="muted small" style="margin:-6px 2px 10px">${m.sample} ${esc(data.scope?.name ?? '')} games. Bars show the plausible range; the dot is what you actually got.</p>
+    ${card('Worst matchups by card', worst.length
+      ? `<p class="insight">${flagged.length ? `Cards are ranked by how clearly bad they are for you, not by raw win rate. Needs ${m.minRankGames}+ games.` : 'Nothing is clearly a problem yet. These are just your three lowest.'}</p>${worst.map((r) => crow(r.name, r, r.label)).join('')}<p class="muted small">${esc(m.note)}</p>`
+      : notEnough('a ranked list of cards (each card needs ' + m.minRankGames + '+ games)'))}
+    ${card('Cards you beat', best.length ? best.map(([n, t]) => crow(n, t, '')).join('') : notEnough('best matchups'))}
+    ${card('Against deck types', arch.length ? arch.map(([n, t]) => crow(n, t, t.n < 8 ? 'not enough data yet' : '')).join('') + '<p class="muted small">Deck types are rule-based approximations.</p>' : notEnough('deck types'))}
+    ${card('Deck type heatmap', heatmap(m.archetypeMatrix, m.byOppArchetype))}
+    ${card('Evo and Hero opponents', evo.map(([n, t]) => crow(n, t, t.n < 8 ? 'not enough data yet' : '')).join('') + (m.evoCounters.length ? `<h2 style="margin-top:12px">Specific forms</h2>${m.evoCounters.slice(0, 5).map((r) => crow(r.name, r, r.label)).join('')}` : ''))}
+    ${card('Look up a card', `<input id="q" class="search" type="text" placeholder="Type a card name" autocapitalize="off" autocorrect="off"><div id="qres">${searchRows('')}</div>`)}`;
+}
+
+export function bind() {
+  document.getElementById('q')?.addEventListener('input', (e) => { document.getElementById('qres').innerHTML = searchRows(e.target.value.trim()); });
+}
