@@ -71,3 +71,7 @@ input.search { margin-bottom: 8px; }
 .tile .tn { font-size: 10.5px; line-height: 1.15; text-align: center; margin-top: 3px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 2px; }
 .tile .lv { font-size: 10px; font-weight: 700; color: var(--muted); margin-top: 1px; }
 .tile .tf { position: absolute; top: 3px; left: 4px; font-size: 9px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase; }
+.sel{width:100%;margin-top:4px;padding:10px;border-radius:10px;border:1px solid var(--line,#2a3644);background:#101820;color:inherit;font-size:16px}
+.swapdeck{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.swapdeck .sw{display:flex;flex-direction:column;align-items:center;font-size:11px;text-align:center;gap:2px}
+.swapdeck .ci{width:100%;max-width:64px}
