@@ -3,10 +3,11 @@ import { loadData, saveSettings, clearReal } from './data.js';
 import * as home from './screens/home.js';
 import * as settings from './screens/settings.js';
 import * as more from './screens/more.js';
+import * as matches from './screens/matches.js';
 import { esc } from './ui.js';
 
-const ROUTES = { home, settings, more, matches: more, matchups: more, decks: more, collection: more, trends: more, insights: more };
-const TAB_OF = { home: 'home', matches: 'matches', matchups: 'matchups', decks: 'decks' };
+const ROUTES = { home, settings, more, matches, match: matches, matchups: more, decks: more, collection: more, trends: more, insights: more };
+const TAB_OF = { home: 'home', matches: 'matches', match: 'matches', matchups: 'matchups', decks: 'decks' };
 const state = { data: null, source: 'sample', note: '', error: '' };
 const app = document.getElementById('app');
 
@@ -20,11 +21,13 @@ async function loadSampleFallback() { return { data: await (await fetch('sample.
 
 function draw() {
   if (!state.data) { app.innerHTML = '<p class="muted">Loading…</p>'; return; }
-  const name = (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'home';
+  const parts = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
+  const name = parts[0] || 'home';
+  const arg = parts[1] ? decodeURIComponent(parts[1]) : undefined;
   const mod = ROUTES[name] || home;
   const banner = state.source === 'sample' && name !== 'settings'
     ? '<div class="banner">Sample data. Connect your real data in <a href="#/settings" style="color:inherit">Settings</a>.</div>' : '';
-  app.innerHTML = banner + mod.render({ ...state, route: name });
+  app.innerHTML = banner + mod.render({ ...state, route: name, arg });
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (TAB_OF[name] || (name === 'home' ? 'home' : 'more'))));
   window.scrollTo(0, 0);
   if (mod.bind) mod.bind({
