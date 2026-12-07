@@ -48,6 +48,7 @@ export function trophyDay(log, day, tz) {
   const today = vals.filter((e) => e.day === day);
   if (!today.length) return null;
   const before = [...vals].reverse().find((e) => e.day < day);
+  if (!before && today.length < 2) return null; // one reading cannot show a change
   const from = before ? before.v : today[0].v;
   const to = today[today.length - 1].v;
   return { delta: to - from, from, to };

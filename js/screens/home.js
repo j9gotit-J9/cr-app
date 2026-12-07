@@ -33,7 +33,7 @@ export function render({ data }) {
         <div><div class="big ${wt.cls}">${t ? record(t) : '–'}</div><div class="muted small">wins–losses</div></div>
         <div><div class="big">${t ? pct(t.wr) : '–'}</div><div class="muted small">win rate${t && t.n < 5 ? ' (few games)' : ''}</div></div>
       </div>
-      <p class="insight" style="margin-top:12px">${delta === null ? 'Trophy change not tracked for this day yet.' : `Season trophies <b class="${delta >= 0 ? 'good' : 'bad'}">${delta >= 0 ? '+' : ''}${delta}</b> over ${dayCurve.length} games.`}</p>
+      <p class="insight" style="margin-top:12px">${delta === null ? 'Trophy change can\'t be measured for this day yet: the app needs two readings, and it started saving them recently.' : `Season trophies <b class="${delta >= 0 ? 'good' : 'bad'}">${delta >= 0 ? '+' : ''}${delta}</b> over ${dayCurve.length} games.`}</p>
       ${spark(series)}
     `)}
     ${card('Form', `
