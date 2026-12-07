@@ -83,3 +83,36 @@ export function distBars(opp, mine) {
 
 // 8. Collection grid: one cell per card, colored by levels below max (green = max).
 export function gapColor(gap) { return `hsl(${Math.max(0, 125 - gap * 32)} 45% 28%)`; }
+
+// 10. Deck profile radar: win rate against each deck type this deck has faced (3+ games each).
+// Dashed ring = 50%. Axis labels carry the game count so thin axes are visible.
+export function radar(vs) {
+  const ax = Object.entries(vs || {}).filter(([, t]) => t.n >= 3 && t.wr !== null).sort((a, b) => b[1].n - a[1].n).slice(0, 6);
+  if (ax.length < 3) return null;
+  const W = 380, H = 250, cx = 190, cy = 125, R = 66, n = ax.length;
+  const pt = (i, f) => { const a = -Math.PI / 2 + (i / n) * Math.PI * 2; return [cx + Math.cos(a) * R * f, cy + Math.sin(a) * R * f]; };
+  const ring = (f, dash) => `<polygon points="${ax.map((_, i) => pt(i, f).map((v) => v.toFixed(1)).join(',')).join(' ')}" fill="none" stroke="var(--line)" ${dash ? 'stroke-dasharray="4 3" stroke="var(--muted)"' : ''}/>`;
+  const spokes = ax.map((_, i) => `<line x1="${cx}" y1="${cy}" x2="${pt(i, 1)[0].toFixed(1)}" y2="${pt(i, 1)[1].toFixed(1)}" stroke="var(--line)"/>`).join('');
+  const shape = ax.map(([, t], i) => pt(i, Math.max(0.04, t.wr)).map((v) => v.toFixed(1)).join(',')).join(' ');
+  const dots = ax.map(([, t], i) => { const [x, y] = pt(i, Math.max(0.04, t.wr)); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${t.wr >= 0.5 ? 'var(--good)' : 'var(--bad)'}"/>`; }).join('');
+  const labels = ax.map(([k, t], i) => { const [x, y] = pt(i, 1.38); const anc = x < cx - 8 ? 'end' : x > cx + 8 ? 'start' : 'middle';
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anc}" font-size="11" fill="var(--text)">${esc(k)}</text><text x="${x.toFixed(1)}" y="${(y + 13).toFixed(1)}" text-anchor="${anc}" font-size="10" fill="var(--muted)">${Math.round(t.wr * 100)}% · ${t.n}</text>`; }).join('');
+  return svg(W, H, `${ring(1)}${ring(0.5, true)}${spokes}<polygon points="${shape}" fill="var(--accent)" fill-opacity="0.22" stroke="var(--accent)" stroke-width="2"/>${dots}${labels}`, 'Deck win rate by opponent deck type');
+}
+
+// 11. Synergy matrix: win rate when two of my most-used cards share a deck. Blank = under minN games.
+export function synergyMatrix(m, minN = 8) {
+  if (!m?.cards?.length || m.cards.length < 3) return null;
+  const k = m.cards.length, L = 58, cw = (310 - L) / k, T = 56;
+  let cells = '';
+  for (let i = 0; i < k; i++) for (let j = 0; j <= i; j++) {
+    const t = m.cells[`${i}-${j}`], ok = t && t.n >= minN && t.wr !== null;
+    const x = L + j * cw, y = T + i * cw;
+    cells += `<rect x="${x + 1}" y="${y + 1}" width="${cw - 2}" height="${cw - 2}" rx="4" fill="${ok ? `hsl(${Math.round(t.wr * 120)} 50% 30%)` : 'var(--line)'}" opacity="${ok ? 1 : 0.35}"/>`
+      + (ok ? `<text x="${x + cw / 2}" y="${y + cw / 2 + 4}" text-anchor="middle" font-size="10" font-weight="600" fill="#fff">${Math.round(t.wr * 100)}</text>` : '');
+  }
+  const short = (n) => (n.length > 8 ? n.slice(0, 7) + '…' : n);
+  const rows = m.cards.map((n, i) => `<text x="${L - 4}" y="${T + i * cw + cw / 2 + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${esc(short(n))}</text>`).join('');
+  const cols = m.cards.map((n, j) => `<text transform="translate(${L + j * cw + cw / 2 - 2},${T - 4}) rotate(-60)" font-size="10" fill="var(--muted)">${esc(short(n))}</text>`).join('');
+  return svg(320, T + k * cw + 4, rows + cols + cells, 'Win rate when two cards share a deck');
+}
