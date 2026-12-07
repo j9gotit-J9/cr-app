@@ -44,7 +44,7 @@ export function hourHeat(heatmap, minN = 5) {
 
 // 2. Final tower state: last 12 games, oldest left. Top = your towers still standing, bottom = theirs.
 export function towerStrip(strip) {
-  const g = (strip || []).slice(0, 12).reverse();
+  const g = (strip || []).slice(-12); // data is oldest first; show the newest 12, oldest on the left
   if (!g.length) return null;
   const cw = 26, s = 18, W = 38 + g.length * cw, gap = 20;
   const stand = (t) => { const p = (t.princess || []).filter((v) => v > 0).length; return [t.king > 0, p >= 1, p >= 2]; };
@@ -61,7 +61,7 @@ export function towerStrip(strip) {
 
 // 12. Elixir leaked per game: last 15 games, number above each bar, dashed line = average.
 export function leakBars(recent, avg) {
-  const g = (recent || []).slice(0, 15).reverse();
+  const g = (recent || []).slice(-15); // data is oldest first; show the newest 15
   if (!g.length) return null;
   const W = 320, H = 130, bw = (W - 8) / g.length, max = Math.max(6, ...g.map((r) => r.mine ?? 0));
   const h = (v) => (v / max) * (H - 36);
