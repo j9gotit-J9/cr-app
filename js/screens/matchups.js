@@ -1,5 +1,9 @@
 // Matchups: counter ladder, deck-type table, heatmap of my deck type vs theirs, evo/hero, card search.
 import { card, esc, pct, range, record, rangeBar, heat, notEnough, cardImg } from '../ui.js';
+import { allNotes, getNote, setNote, keyFor, labelFor } from '../notes.js';
+
+let TARGETS = [];
+const savedList = () => { const n = allNotes(); const ks = Object.keys(n); return ks.length ? ks.map((k) => `<div class="crow"><b>${esc(labelFor(k))}</b><p class="small" style="margin:2px 0 0;white-space:pre-wrap">${esc(n[k])}</p></div>`).join('') : '<p class="muted small">No notes yet.</p>'; };
 
 let all = {};
 let ICONS = {};
@@ -36,6 +40,7 @@ export function render({ data }) {
   const best = Object.entries(all).filter(([, t]) => t.n >= 8).sort((a, b) => b[1].wr - a[1].wr).slice(0, 5);
   const arch = Object.entries(m.byOppArchetype).filter(([, t]) => t.n >= 3).sort((a, b) => b[1].n - a[1].n);
   const evo = Object.entries(m.anyEvo);
+  TARGETS = [...arch.map(([n]) => keyFor('a', n)), ...Object.entries(all).filter(([, t]) => t.n >= 5).sort((a, b) => b[1].n - a[1].n).slice(0, 25).map(([n]) => keyFor('c', n))];
   return `<h1>Matchups</h1>
     <p class="muted small" style="margin:-6px 2px 10px">${m.sample} ${esc(data.scope?.name ?? '')} games. Bars show the plausible range; the dot is what you actually got.</p>
     ${card('Worst matchups by card', worst.length
@@ -45,9 +50,13 @@ export function render({ data }) {
     ${card('Against deck types', arch.length ? arch.map(([n, t]) => crow(n, t, t.n < 8 ? 'not enough data yet' : '')).join('') + '<p class="muted small">Deck types are rule-based approximations.</p>' : notEnough('deck types'))}
     ${card('Deck type heatmap', heatmap(m.archetypeMatrix, m.byOppArchetype))}
     ${card('Evo and Hero opponents', evo.map(([n, t]) => crow(n, t, t.n < 8 ? 'not enough data yet' : '')).join('') + (m.evoCounters.length ? `<h2 style="margin-top:12px">Specific forms</h2>${m.evoCounters.slice(0, 5).map((r) => crow(r.name, r, r.label)).join('')}` : ''))}
+    ${card('My notes', `<p class="insight">Write what works against a deck type or card. Notes stay on this phone only.</p><select id="note-target" class="sel"><option value="">Choose a deck type or card…</option>${TARGETS.map((k) => `<option value="${esc(k)}">${esc(labelFor(k))}</option>`).join('')}</select><textarea id="note-text" class="sel" rows="3" maxlength="600" placeholder="e.g. Save the Log for Goblin Barrel" style="display:none"></textarea><p id="note-state" class="muted small"></p><div id="note-list">${savedList()}</div>`)}
     ${card('Look up a card', `<input id="q" class="search" type="text" placeholder="Type a card name" autocapitalize="off" autocorrect="off"><div id="qres">${searchRows('')}</div>`)}`;
 }
 
 export function bind() {
+  const sel = document.getElementById('note-target'), ta = document.getElementById('note-text'), st = document.getElementById('note-state');
+  sel?.addEventListener('change', () => { ta.style.display = sel.value ? 'block' : 'none'; ta.value = sel.value ? getNote(sel.value) : ''; st.textContent = ''; });
+  ta?.addEventListener('input', () => { if (!sel.value) return; st.textContent = setNote(sel.value, ta.value) ? 'Saved on this phone.' : 'Could not save (private browsing?).'; document.getElementById('note-list').innerHTML = savedList(); });
   document.getElementById('q')?.addEventListener('input', (e) => { document.getElementById('qres').innerHTML = searchRows(e.target.value.trim()); });
 }
