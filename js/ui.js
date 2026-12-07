@@ -52,3 +52,19 @@ export function trophyDay(log, day, tz) {
   const to = today[today.length - 1].v;
   return { delta: to - from, from, to };
 }
+
+// Cell color for win-rate heatmaps: red (0%) through grey (50%) to green (100%).
+// Below minN games the cell stays neutral so a thin sample never looks like a verdict.
+export function heat(wr, n, minN = 5) {
+  if (wr === null || wr === undefined || n < minN) return 'background:#1a222c;color:#6f7d8b';
+  const hue = Math.round(wr * 120);
+  return `background:hsl(${hue} 50% ${22 + Math.abs(wr - 0.5) * 12}%);color:#f2f6fa`;
+}
+
+// Win rate with its plausible range: track 0-100%, band = range, dot = observed, tick = 50%.
+export function rangeBar(t) {
+  if (t.wr === null || t.wr === undefined) return '';
+  const lo = (t.lo * 100).toFixed(1), w = ((t.hi - t.lo) * 100).toFixed(1), at = (t.wr * 100).toFixed(1);
+  const col = t.hi < 0.5 ? 'var(--bad)' : t.lo > 0.5 ? 'var(--good)' : 'var(--muted)';
+  return `<div class="rbar" role="img" aria-label="${pct(t.wr)}, range ${pct(t.lo)} to ${pct(t.hi)}"><i class="band" style="left:${lo}%;width:${w}%;background:${col}"></i><i class="dotm" style="left:${at}%"></i><i class="mid"></i></div>`;
+}

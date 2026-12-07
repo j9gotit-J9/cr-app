@@ -4,9 +4,11 @@ import * as home from './screens/home.js';
 import * as settings from './screens/settings.js';
 import * as more from './screens/more.js';
 import * as matches from './screens/matches.js';
+import * as matchups from './screens/matchups.js';
+import * as decks from './screens/decks.js';
 import { esc } from './ui.js';
 
-const ROUTES = { home, settings, more, matches, match: matches, matchups: more, decks: more, collection: more, trends: more, insights: more };
+const ROUTES = { home, settings, more, matches, match: matches, matchups, decks, collection: more, trends: more, insights: more };
 const TAB_OF = { home: 'home', matches: 'matches', match: 'matches', matchups: 'matchups', decks: 'decks' };
 const state = { data: null, source: 'sample', note: '', error: '' };
 const app = document.getElementById('app');
