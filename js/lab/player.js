@@ -1,32 +1,62 @@
-// Guided replay: jump to just before a moment, play slowing down gradually, pause at each caption with words on
-// screen, then speed back up to normal and hand the video back. Always muted (slow audio sounds wrong).
+// Commentary playback: the recording plays at normal speed. Approaching a key moment it eases down to slow motion,
+// comes to a stop on the moment with words on screen, and when you tap to continue it eases back up to normal speed
+// and carries on to the next moment. One smooth flow; no exit button needed. Always muted.
 const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-const SLOW = 0.25, TAIL = 3;   // seconds of video after the end of the moment, spent speeding back up
+const SLOW = 0.25, LEAD = 6, RAMP_UP = 3;
+const ease = (k) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 
-export function guide(video, overlay, moment, { onDone = () => {} } = {}) {
-  const caps = moment.captions.map((c) => ({ ...c, shown: false }));
-  let raf = 0, stopped = false, waiting = false;
-  const say = (text, hold) => { overlay.innerHTML = `<div class="lab-cap">${esc(text)}${hold ? '<div class="lab-tap">Tap to continue</div>' : ''}</div>`; overlay.hidden = false; };
-  // 1x in the lead-in, easing down to SLOW as the hit approaches, slow through it, easing back up to 1x afterwards
-  const rate = (t) => {
-    if (t >= moment.end) return Math.min(1, SLOW + (1 - SLOW) * ((t - moment.end) / TAIL));
-    if (t >= moment.hit - 3) return SLOW;
-    const k = Math.max(0, Math.min(1, (t - moment.start) / Math.max(1, moment.hit - 3 - moment.start)));
-    return 1 - (1 - SLOW) * k;
-  };
-  function finish() { if (stopped) return; stop(); onDone(); }
-  const resume = () => { if (stopped || !waiting) return; waiting = false; overlay.hidden = true; video.play().catch(() => {}); loop(); };
+export function commentary(video, overlay, moments, { from = 0, onEnd = () => {} } = {}) {
+  const ms = moments.map((m) => ({ m, done: false, said: new Set() }));
+  let raf = 0, dead = false, holding = null, rampFrom = -1;
+  const approach = (m) => Math.max(0, m.end - LEAD);   // slow-motion builds over the last LEAD seconds before the stop
+  const show = (text, hold) => { overlay.classList.toggle('lab-pass', !hold); overlay.innerHTML = `<div class="lab-cap">${esc(text)}${hold ? '<div class="lab-tap">Tap to continue</div>' : ''}</div>`; overlay.hidden = false; };
+  const hide = () => { overlay.hidden = true; overlay.innerHTML = ''; };
+
+  function rateAt(t) {
+    let r = 1;
+    for (const s of ms) {
+      const m = s.m; if (s.done) continue;
+      if (t >= approach(m) && t <= m.end + 0.2) r = Math.min(r, 1 - (1 - SLOW) * ease((t - approach(m)) / Math.max(1, m.end - approach(m))));
+    }
+    if (rampFrom >= 0) { const up = SLOW + (1 - SLOW) * ease((t - rampFrom) / RAMP_UP); r = Math.max(r, up); if (t - rampFrom >= RAMP_UP) rampFrom = -1; }
+    return Math.max(SLOW, Math.min(1, r));
+  }
+
   function tick() {
-    if (stopped) return; const t = video.currentTime;
-    for (const c of caps) if (!c.shown && t >= c.at) { c.shown = true; say(c.text, c.hold); if (c.hold) { video.pause(); waiting = true; return; } }
-    if (t >= moment.end + TAIL || video.ended) { finish(); return; }
-    video.playbackRate = rate(t);
+    if (dead) return;
+    const t = video.currentTime;
+    if (!holding) {
+      for (const s of ms) {
+        const m = s.m; if (s.done) continue;
+        // words that appear while approaching (everything except the last caption, which is the stop)
+        m.captions.slice(0, -1).forEach((c, i) => { if (t >= c.at && t < m.end && !s.said.has(i)) { s.said.add(i); show(c.text, false); } });
+        if (t >= m.end) {                                   // arrived: stop on the moment
+          s.done = true; holding = s; video.pause(); video.playbackRate = SLOW;
+          show(m.captions[m.captions.length - 1].text, true); return;
+        }
+      }
+      if (!video.paused) video.playbackRate = rateAt(t);
+      if (video.ended) { finish(); return; }
+    }
     raf = requestAnimationFrame(tick);
   }
-  function loop() { cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); }
-  function stop() { stopped = true; cancelAnimationFrame(raf); video.pause(); video.playbackRate = 1; video.muted = true; overlay.removeEventListener('click', resume); video.removeEventListener('ended', finish); }
+  function resume() {
+    if (!holding) return;
+    const t = video.currentTime; holding = null; rampFrom = t; hide();
+    video.playbackRate = SLOW; video.play().catch(() => {}); raf = requestAnimationFrame(tick);
+  }
+  function finish() { stop(); onEnd(); }
+  function stop() { dead = true; cancelAnimationFrame(raf); video.playbackRate = 1; video.removeEventListener('ended', finish); overlay.removeEventListener('click', resume); }
+  // jump to the lead-in of moment i (or `from`), reset later moments so they play again
+  function jump(t0, startIndex = 0) {
+    holding = null; rampFrom = -1; hide(); cancelAnimationFrame(raf);
+    ms.forEach((s, i) => { s.done = s.m.end < t0; s.said = new Set(); });
+    video.muted = true; video.playbackRate = 1; video.currentTime = Math.max(0, t0);
+    const go = () => { video.removeEventListener('seeked', go); video.play().catch(() => {}); raf = requestAnimationFrame(tick); };
+    video.addEventListener('seeked', go);
+  }
   overlay.addEventListener('click', resume); video.addEventListener('ended', finish);
-  video.muted = true; video.playbackRate = 1; video.currentTime = Math.max(0, moment.start);
-  video.addEventListener('seeked', function once() { video.removeEventListener('seeked', once); if (stopped) return; video.play().catch(() => {}); loop(); });
-  return { stop, resume };
+  const first = from;   // first moment's lead-in
+  jump(first);
+  return { stop, jump };
 }
