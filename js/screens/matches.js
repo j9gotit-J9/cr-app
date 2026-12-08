@@ -6,7 +6,11 @@ import { getNote, keyFor } from '../notes.js';
 import { replayCard } from '../replay.js';
 
 let DATA = null;
+const F = { res: 'all', arch: '' };   // list filters; kept while the app stays open
 export function bind() {
+  const redraw = () => { const el = document.getElementById('mlist'); if (el && DATA) el.innerHTML = groupsHtml(DATA); document.querySelectorAll('#mfilt [data-res]').forEach((b) => b.classList.toggle('on', b.dataset.res === F.res)); };
+  document.getElementById('mfilt')?.addEventListener('click', (e) => { const b = e.target.closest('[data-res]'); if (b) { F.res = b.dataset.res; redraw(); } });
+  document.getElementById('march')?.addEventListener('change', (e) => { F.arch = e.target.value; redraw(); });
   document.getElementById('share-btn')?.addEventListener('click', async (e) => {
     const id = decodeURIComponent(location.hash.split('/')[2] || ''), m = DATA?.matches?.find((x) => x.id === id);
     if (!m) return;
@@ -29,24 +33,36 @@ export function render({ data, route, arg }) {
   return list(matches, data);
 }
 
-function list(matches, data) {
-  if (!matches.length) return `<h1>Matches</h1>${card('', notEnough('matches'))}`;
+function groupsHtml(data) {
   const tz = data.tz;
+  const ms = (data.matches || []).filter((m) => (F.res === 'all' || (F.res === 'replay' ? m.replay : m.result === F.res)) && (!F.arch || m.opp.arch === F.arch));
+  if (!ms.length) return card('', '<p class="muted">No games match this filter.</p>');
   const groups = [];
-  for (const m of matches) {
+  for (const m of ms) {
     const k = dayKey(m.t, tz);
     if (!groups.length || groups[groups.length - 1].k !== k) groups.push({ k, t: m.t, items: [] });
     groups[groups.length - 1].items.push(m);
   }
+  const w = ms.filter((m) => m.result === 'win').length, l = ms.filter((m) => m.result === 'loss').length;
+  return `<p class="muted small" style="margin:0 2px 10px">${ms.length} games shown · ${w} wins, ${l} losses</p>` +
+    groups.map((g) => card(prettyDate(g.t, tz), `<div class="list">${g.items.map((m) => row(m, tz)).join('')}</div>`)).join('');
+}
+
+function list(matches, data) {
+  if (!matches.length) return `<h1>Matches</h1>${card('', notEnough('matches'))}`;
+  const archs = [...new Set(matches.map((m) => m.opp.arch))].sort();
+  const chip = (r, label) => `<button type="button" class="ghost ${F.res === r ? 'on' : ''}" data-res="${r}" style="width:auto;min-height:40px;margin:0 6px 6px 0;padding:0 14px">${label}</button>`;
   return `<h1>Matches</h1>
     <p class="muted small" style="margin:-6px 2px 10px">${data.scope?.name ?? ''} games, newest first. Tap one for its report.</p>
-    ${groups.map((g) => card(prettyDate(g.t, tz), `<div class="list">${g.items.map((m) => row(m, tz)).join('')}</div>`)).join('')}`;
+    <div id="mfilt" style="margin:0 2px 6px">${chip('all', 'All')}${chip('win', 'Wins')}${chip('loss', 'Losses')}${matches.some((m) => m.replay) ? chip('replay', 'With replay') : ''}</div>
+    <select id="march" class="sel" aria-label="Opponent deck type" style="margin:0 0 12px"><option value="">Any opponent deck type</option>${archs.map((a) => `<option value="${esc(a)}"${F.arch === a ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>
+    <div id="mlist">${groupsHtml(data)}</div>`;
 }
 
 function row(m, tz) {
   const [word, cls] = WORD[m.result] || WORD.draw;
   return `<a href="#/match/${encodeURIComponent(m.id)}">
-    <span><b class="${cls}">${word}</b> <b>${m.score[0]}–${m.score[1]}</b><br><span class="muted small">vs ${esc(m.opp.arch)} · ${esc(time(m.t, tz))}</span></span>
+    <span><b class="${cls}">${word}</b> <b>${m.score[0]}–${m.score[1]}</b><br><span class="muted small">vs ${esc(m.opp.arch)} · ${esc(time(m.t, tz))}${m.replay ? ' · replay' : ''}</span></span>
     <span class="chev">›</span></a>`;
 }
 
