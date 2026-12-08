@@ -73,5 +73,6 @@ export function render({ data, source }) {
       : `<p class="muted">No confirmed hard counter yet. A card needs at least ${plural(data.matchups?.minRankGames ?? 8, 'game')} and a clearly low range before it is called one.</p>`)}
     ${weeklyCard(data.weekly)}
     ${card('Do this next', actionList(data.actions, 3) + ((data.actions || []).length > 3 ? '<a class="btn ghost" href="#/insights">See all actions</a>' : ''))}
+    ${card('Explore', `<div class="list">${[['scout', 'Scout', 'Your record against the deck type you face'], ['damage', 'Damage', 'Tower damage dealt and taken'], ['records', 'Records', 'Streaks, best and worst days'], ['swap', 'Swap tester', 'What a card change would do'], ['war', 'Clan war', 'Your river race decks']].map(([k, n, d]) => `<a href="#/${k}"><span><b>${n}</b><br><span class="muted small">${d}</span></span><span class="chev">›</span></a>`).join('')}</div>`)}
   `;
 }
