@@ -19,20 +19,49 @@ function chart(r) {
     <p class="small" style="margin:4px 0 0"><span style="color:var(--accent)">●</span> You &nbsp; <span style="color:var(--bad)">●</span> Opponent &nbsp; <span class="muted">dots are card plays</span></p>`;
 }
 
-function lines(r) {
-  const s = r.stats || {}, out = [];
-  if (typeof s.time_ahead === 'number') out.push(`You had more elixir than them <b>${pct(s.time_ahead)}</b> of the game (average edge ${s.elixir_edge >= 0 ? '+' : ''}${s.elixir_edge}).`);
-  if (s.avg_cost) out.push(`Average card played: ${s.avg_cost.me} elixir for you, ${s.avg_cost.opp} for them.`);
-  if (s.reaction?.median_s !== undefined && s.reaction?.median_s !== null && s.reaction.n >= 3) out.push(`You answered their big plays (4+ elixir) in about <b>${s.reaction.median_s} s</b> (${s.reaction.n} times).`);
-  return out.map((t) => `<p style="margin:6px 0">${t}</p>`).join('');
+const mmss = (c) => `${Math.floor(c / 60)}:${String(Math.round(c) % 60).padStart(2, '0')}`;
+const avgOf = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+
+// Everything below is computed on the phone from the elixir series (one value per game second, 3:00 -> 0:00) and the plays.
+function facts(r) {
+  const me = r.series.me, opp = r.series.opp, n = me.length - 1, P = r.plays;
+  const phase = (from, to) => { const a = [], b = []; for (let i = from; i <= to && i <= n; i++) { a.push(me[i]); b.push(opp[i]); } return { edge: avgOf(a) - avgOf(b), me: avgOf(a), opp: avgOf(b) }; };
+  const capped = (a) => a.filter((v) => v >= 10).length;
+  const first = (side) => (P[side] || []).filter((p) => p.card).sort((a, b) => b.c - a.c)[0] || (P[side] || [])[0];
+  // biggest opponent push: most elixir they spent inside any 8-second window
+  let best = null;
+  const opl = [...(P.opp || [])].sort((a, b) => b.c - a.c);
+  for (const p of opl) { const w = opl.filter((q) => q.c <= p.c && q.c > p.c - 8); const cost = w.reduce((t, q) => t + q.cost, 0); if (!best || cost > best.cost) best = { c: p.c, cost, cards: w.map((q) => q.card).filter(Boolean) }; }
+  return { dbl: phase(120, n), norm: phase(0, 119), capMe: capped(me), capOpp: capped(opp), firstMe: first('me'), firstOpp: first('opp'), push: best };
+}
+
+function takeaways(r) {
+  const f = facts(r), s = r.stats || {}, out = [];
+  const lead = (e) => (Math.abs(e) < 0.3 ? 'about even' : e > 0 ? `you ahead by ${e.toFixed(1)} elixir on average` : `them ahead by ${(-e).toFixed(1)} elixir on average`);
+  out.push(`<b>First two minutes (normal elixir):</b> ${lead(f.norm.edge)}.`);
+  out.push(`<b>Last minute (double elixir):</b> ${lead(f.dbl.edge)}.`);
+  if (f.firstMe && f.firstOpp) out.push(`<b>Openers:</b> you played ${esc(f.firstMe.card || 'a card')} at ${mmss(f.firstMe.c)}, they played ${esc(f.firstOpp.card || 'a card')} at ${mmss(f.firstOpp.c)}.`);
+  if (f.capMe >= 5 || f.capOpp >= 5) out.push(`<b>Sitting at full elixir (10):</b> you for ${f.capMe} s, them for ${f.capOpp} s.${f.capMe > f.capOpp + 5 ? ' Elixir that fills past 10 is wasted, so that is play time you gave away.' : ''}`);
+  if (f.push && f.push.cost >= 8) out.push(`<b>Their biggest push:</b> about ${f.push.cost} elixir spent in 8 seconds around ${mmss(f.push.c)}${f.push.cards.length ? ` (${f.push.cards.map(esc).join(', ')})` : ''}.`);
+  if (typeof s.time_ahead === 'number') out.push(`<b>Overall:</b> you had more elixir than them ${pct(s.time_ahead)} of the game (average edge ${s.elixir_edge >= 0 ? '+' : ''}${s.elixir_edge}).`);
+  if (s.reaction?.median_s !== undefined && s.reaction?.median_s !== null && s.reaction.n >= 3) out.push(`<b>Answering big plays (4+ elixir):</b> you took about ${s.reaction.median_s} s to respond (${s.reaction.n} times).`);
+  if (s.avg_cost) out.push(`<b>Average card cost:</b> ${s.avg_cost.me} for you, ${s.avg_cost.opp} for them.`);
+  return `<ul class="small" style="margin:8px 0 0;padding-left:18px">${out.map((t) => `<li style="margin:6px 0">${t}</li>`).join('')}</ul>`;
+}
+
+function usage(r) {
+  const tally = (side) => { const m = {}; for (const p of r.plays[side] || []) { const k = p.card || 'Unknown'; (m[k] ||= { n: 0, cost: p.cost }).n++; } return Object.entries(m).sort((a, b) => b[1].n - a[1].n); };
+  const col = (side, title) => `<div style="flex:1;min-width:0"><div class="small"><b>${title}</b></div>${tally(side).map(([k, v]) => `<div class="small" style="display:flex;justify-content:space-between;gap:6px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(k)}</span><span class="muted">${v.n}×</span></div>`).join('')}</div>`;
+  return `<div style="display:flex;gap:16px;margin-top:10px">${col('me', 'You played')}${col('opp', 'They played')}</div>`;
 }
 
 function plays(r) {
   const rows = [...(r.plays.me || []).map((p) => ({ ...p, who: 'You' })), ...(r.plays.opp || []).map((p) => ({ ...p, who: 'Them' }))].sort((a, b) => b.c - a.c);
-  return `<details><summary class="small" style="cursor:pointer">Every play (${rows.length})</summary>${rows.map((p) => `<div class="crow"><div class="top"><span class="small"><b>${clock(p.c)}</b> · ${p.who}</span><span class="small">${p.card ? esc(p.card) + (p.sure ? '' : ' <span class="muted">(likely)</span>') : '<span class="muted">ability or unseen</span>'} · ${p.cost}</span></div></div>`).join('')}</details>`;
+  const at = (p) => { const i = Math.min(r.series.me.length - 1, Math.max(0, 180 - p.c)); return r.series[p.who === 'You' ? 'me' : 'opp'][i]; };
+  return `<details style="margin-top:10px"><summary class="small" style="cursor:pointer">Play by play (${rows.length})</summary>${rows.map((p) => `<div class="crow"><div class="top"><span class="small"><b>${clock(p.c)}</b> · <span style="color:var(--${p.who === 'You' ? 'accent' : 'bad'})">${p.who}</span></span><span class="small">${p.card ? esc(p.card) + (p.sure ? '' : ' <span class="muted">(likely)</span>') : '<span class="muted">ability or unseen</span>'} · ${p.cost} elixir</span></div></div>`).join('')}</details>`;
 }
 
 export function replayCard(r) {
   if (!r?.series?.me?.length) return '';
-  return card('Replay analysis', `${chart(r)}${lines(r)}${plays(r)}<p class="muted small" style="margin-top:8px">Read from a screen recording of this replay, so card names and timings are estimates. "Likely" means the card could be another one of the same cost.</p>`);
+  return card('Replay analysis', `${chart(r)}${takeaways(r)}<h3 style="margin:14px 0 0;font-size:14px">Cards played</h3>${usage(r)}${plays(r)}<p class="muted small" style="margin-top:8px">Read from a screen recording of this replay, so card names and timings are estimates. "Likely" means the card could be another one of the same cost.</p>`);
 }
