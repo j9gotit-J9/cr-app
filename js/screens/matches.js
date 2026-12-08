@@ -4,6 +4,7 @@ import { deckGrid } from '../deckview.js';
 import { drawMatch, shareCanvas } from '../share.js';
 import { getNote, keyFor } from '../notes.js';
 import { replayCard } from '../replay.js';
+import { modeName } from '../ui.js';
 
 let DATA = null;
 const F = { res: 'all', arch: '' };   // list filters; kept while the app stays open
@@ -36,7 +37,7 @@ export function render({ data, route, arg }) {
 
 function groupsHtml(data) {
   const tz = data.tz;
-  const ms = (data.matches || []).filter((m) => (F.res === 'all' || (F.res === 'replay' ? m.replay : m.result === F.res)) && (!F.arch || m.opp.arch === F.arch));
+  const ms = (data.matches || []).filter((m) => (F.res === 'all' || (F.res === 'replay' ? m.replay : F.res.startsWith('mode:') ? modeName(m.mode) === F.res.slice(5) : m.result === F.res)) && (!F.arch || m.opp.arch === F.arch));
   if (!ms.length) return card('', '<p class="muted">No games match this filter.</p>');
   const groups = [];
   for (const m of ms) {
@@ -55,7 +56,7 @@ function list(matches, data) {
   const chip = (r, label) => `<button type="button" class="ghost ${F.res === r ? 'on' : ''}" data-res="${r}" style="width:auto;min-height:40px;margin:0 6px 6px 0;padding:0 14px">${label}</button>`;
   return `<h1>Matches</h1>
     <p class="muted small" style="margin:-6px 2px 10px">${data.scope?.name ?? ''} games, newest first. Tap one for its report.</p>
-    <div id="mfilt" style="margin:0 2px 6px">${chip('all', 'All')}${chip('win', 'Wins')}${chip('loss', 'Losses')}${matches.some((m) => m.replay) ? chip('replay', 'With replay') : ''}</div>
+    <div id="mfilt" style="margin:0 2px 6px">${chip('all', 'All')}${chip('win', 'Wins')}${chip('loss', 'Losses')}${Object.keys(data.scope?.modes || {}).length > 1 ? Object.keys(data.scope.modes).map((k) => chip('mode:' + k, k)).join('') : ''}${matches.some((m) => m.replay) ? chip('replay', 'With replay') : ''}</div>
     <select id="march" class="sel" aria-label="Opponent deck type" style="margin:0 0 12px"><option value="">Any opponent deck type</option>${archs.map((a) => `<option value="${esc(a)}"${F.arch === a ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>
     <div id="mlist">${groupsHtml(data)}</div>`;
 }
@@ -63,7 +64,7 @@ function list(matches, data) {
 function row(m, tz) {
   const [word, cls] = WORD[m.result] || WORD.draw;
   return `<a href="#/match/${encodeURIComponent(m.id)}">
-    <span><b class="${cls}">${word}</b> <b>${m.score[0]}–${m.score[1]}</b><br><span class="muted small">vs ${esc(m.opp.arch)} · ${esc(time(m.t, tz))}${m.replay ? ' · replay' : ''}</span></span>
+    <span><b class="${cls}">${word}</b> <b>${m.score[0]}–${m.score[1]}</b><br><span class="muted small">vs ${esc(m.opp.arch)} · ${esc(time(m.t, tz))}${DATA && Object.keys(DATA.scope?.modes || {}).length > 1 ? ' · ' + modeName(m.mode) : ''}${m.replay ? ' · replay' : ''}</span></span>
     <span class="chev">›</span></a>`;
 }
 
@@ -93,7 +94,7 @@ function report(m, data) {
   return `
     <p class="small" style="margin:0 2px 4px"><a href="#/matches" style="color:var(--accent)">‹ Matches</a></p>
     <h1><span class="${cls}">${word}</span> ${m.score[0]}–${m.score[1]}</h1>
-    <p class="muted small" style="margin:-6px 2px 12px">${esc(prettyDate(m.t, tz))}, ${esc(time(m.t, tz))} · ${esc(m.mode || '')} · game ${m.game} of session</p>
+    <p class="muted small" style="margin:-6px 2px 12px">${esc(prettyDate(m.t, tz))}, ${esc(time(m.t, tz))} · ${esc(modeName(m.mode))} · game ${m.game} of session</p>
     ${card('What the data shows', `<ul class="why">${m.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>
       <p class="muted small">The game gives no in-match timeline, so these are factors that stand out, not proof of what decided it.</p>`)}
     ${card('Decks', `${deck('You', m.me.cards.length ? m.me : { ...m.me, cards: [] }, data.icons)}<hr class="sep">${deck('Opponent', m.opp, data.icons)}`)}
