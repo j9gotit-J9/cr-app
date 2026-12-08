@@ -67,7 +67,10 @@ function draw() {
     ? `<div class="banner err"><b>Could not load your data.</b> ${esc(state.error)}<br><span class="small">What you see below is sample data, not yours.</span><br><button type="button" id="retry" class="ghost" style="margin:8px 8px 0 0;width:auto;min-height:44px;padding:0 16px">Try again</button><a href="#/settings" style="color:inherit">Check Settings</a></div>` : '';
   const sampleBanner = state.source === 'sample' && !state.error && name !== 'settings'
     ? (name === 'home' ? WELCOME : '<div class="banner">Sample data. Sign in or connect your data in <a href="#/settings" style="color:inherit">Settings</a>.</div>') : '';
-  const banner = failed || sampleBanner;
+  // Showing a saved copy because GitHub could not be reached or refused the token: say why, on every screen.
+  const stale = state.source === 'cached' && name !== 'settings'
+    ? `<div class="banner err"><b>These numbers are an old saved copy, not your latest.</b> ${esc(state.note || '')}<br><button type="button" id="retry" class="ghost" style="margin:8px 8px 0 0;width:auto;min-height:44px;padding:0 16px">Try again</button><a href="#/settings" style="color:inherit">Check Settings</a></div>` : '';
+  const banner = failed || stale || sampleBanner;
   app.innerHTML = banner + mod.render({ ...state, route: name, arg });
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (TAB_OF[name] || (name === 'home' ? 'home' : 'more'))));
   window.scrollTo(0, 0);
