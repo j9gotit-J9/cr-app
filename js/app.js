@@ -47,6 +47,12 @@ async function update({ manual }) {
   if (manual) setTimeout(() => say(''), 7000); else say('');
 }
 
+// First screen for anyone who has not signed in yet (shows sample numbers underneath).
+const WELCOME = `<section class="card"><h2>Welcome</h2>
+  <p>Below is <b>sample data</b>, so you can look around. To see your own stats, sign in with your Clash Royale player tag and the password you were given.</p>
+  <a href="#/settings" class="btnlink" style="display:block;text-align:center;padding:12px;border-radius:12px;background:var(--accent);color:#06121c;font-weight:700;text-decoration:none">Sign in</a>
+  <p class="muted small" style="margin-top:10px"><b>Make it an app on iPhone:</b> in Safari tap the Share button (square with an arrow), scroll down, tap <b>Add to Home Screen</b>, then <b>Add</b>. WHY: it then opens full-screen like an app and keeps your login.</p></section>`;
+
 function draw() {
   if (!state.data) { app.innerHTML = '<p class="muted">Loading…</p>'; return; }
   const parts = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
@@ -54,7 +60,7 @@ function draw() {
   const arg = parts[1] ? decodeURIComponent(parts[1]) : undefined;
   const mod = ROUTES[name] || home;
   const banner = state.source === 'sample' && name !== 'settings'
-    ? '<div class="banner">Sample data. Connect your real data in <a href="#/settings" style="color:inherit">Settings</a>.</div>' : '';
+    ? (name === 'home' ? WELCOME : '<div class="banner">Sample data. Sign in or connect your data in <a href="#/settings" style="color:inherit">Settings</a>.</div>') : '';
   app.innerHTML = banner + mod.render({ ...state, route: name, arg });
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (TAB_OF[name] || (name === 'home' ? 'home' : 'more'))));
   window.scrollTo(0, 0);
