@@ -4,6 +4,19 @@ import { loadSettings } from '../data.js';
 import { matchesCsv, downloadText } from '../export.js';
 let DATA = null;
 
+const hrs = (iso) => (iso ? (Date.now() - Date.parse(iso)) / 36e5 : null);
+const span = (h) => (h < 1 ? 'under an hour' : h < 48 ? `${Math.round(h)} hours` : `${Math.round(h / 24)} days`);
+// Plain-language check of whether the numbers can be trusted right now, with the fix for each problem.
+function health(data, source, s) {
+  if (source === 'sample') return '';
+  const out = [], gen = hrs(data.generated), last = hrs(data.matches?.[0]?.t), reps = (data.matches || []).filter((m) => m.replay).length;
+  if (gen !== null && gen > 12) out.push(`<li><b>Last update ran ${span(gen)} ago.</b> Tap <b>Update now</b> on Home${s.repo && s.token ? '' : ' (needs the update token below)'}.</li>`);
+  else if (gen !== null) out.push(`<li>Last update ran ${span(gen)} ago.</li>`);
+  if (last !== null) out.push(`<li>Newest saved game: ${span(last)} ago.${last > 48 && gen !== null && gen < 12 ? ' Updates are working; you just have not played since.' : ''}</li>`);
+  if (reps) out.push(`<li>${reps} game${reps === 1 ? '' : 's'} with a replay analysis.</li>`);
+  return out.length ? `<ul class="small" style="margin:6px 0 0;padding-left:18px">${out.join('')}</ul>` : '';
+}
+
 export function render({ data, source, note, error }) {
   DATA = data;
   const s = loadSettings();
@@ -13,7 +26,7 @@ export function render({ data, source, note, error }) {
   return `
     <h1>Settings</h1>
     ${error ? `<div class="banner err">${esc(error)}</div>` : ''}
-    ${card('Data', `<p>${status}</p><p class="muted small">${data.counts.battles} matches stored · ${data.counts.snapshots} collection snapshots · data format v${data.v ?? '?'}.</p>`)}
+    ${card('Data', `<p>${status}</p><p class="muted small">${data.counts.battles} matches stored · ${data.counts.snapshots} collection snapshots · data format v${data.v ?? '?'}.</p>${health(data, source, s)}`)}
     ${card('Back up your games', `<p class="small">Saves your recent games as a spreadsheet file (CSV) you can open in Excel, Numbers or Google Sheets. WHY: the game itself only keeps about 25 battles, so a copy of your own is worth having.</p>
       <button type="button" id="csv-btn">Download games (CSV)</button><p class="muted small" id="csv-note"></p>`)}
     ${card('Sign in with your player tag', `
