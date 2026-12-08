@@ -91,6 +91,7 @@ summary { min-height: 44px; display: flex; align-items: center; }
 .ci-ph.lg { font-size: 14px; }
 #lab-over { position: absolute; inset: 0; display: flex; align-items: flex-end; }
 #lab-over[hidden] { display: none; }
+#lab-over.lab-pass { pointer-events: none; }
 .lab-cap { width: 100%; margin: 8px; padding: 12px 14px; border-radius: 12px; background: rgba(8,12,18,.88); border: 1px solid var(--line); font-size: 17px; font-weight: 600; line-height: 1.35; }
 .lab-tap { margin-top: 6px; font-size: 13px; font-weight: 500; color: var(--muted); }
 .lab-m { display: block; width: 100%; font-weight: 500; }
