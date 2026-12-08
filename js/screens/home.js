@@ -55,6 +55,7 @@ export function render({ data, source }) {
       ${card('Collection level', `<div class="mid">${sc.collectionLevel ?? '–'}</div><div class="muted small">${sc.trophies ? sc.trophies.toLocaleString() + ' trophies' : ''}</div>`)}
       ${card('Matches saved', `<div class="mid">${data.counts.solo}</div><div class="muted small">1v1 games analyzed</div>`)}
     </div>
+    ${data.damage?.avgDealt !== undefined ? card('Tower damage', `<p class="insight">You deal <b class="${data.damage.avgShare >= 0.55 ? 'good' : data.damage.avgShare <= 0.45 ? 'bad' : ''}">${pct(data.damage.avgShare)}</b> of all tower damage: about ${data.damage.avgDealt.toLocaleString('en-US')} dealt vs ${data.damage.avgTaken.toLocaleString('en-US')} taken per game.</p><a class="small" href="#/damage" style="color:var(--accent)">See the damage breakdown ›</a>`) : ''}
     ${card('Biggest problem right now', top
       ? `<p class="insight">Opponents with <b>${esc(top.name)}</b>: you win <b class="bad">${top.w} of ${top.n}</b> (${pct(top.wr)}, plausible range ${range(top)}).</p><span class="pill ${top.label === 'hard counter' ? 'bad' : 'warn'}">${esc(top.label)} · ${plural(top.n, 'game')}</span>${top.label === 'early warning' ? '<p class="muted small" style="margin-top:8px">Small sample: with many cards checked, some look bad by chance. It becomes a hard counter at 15+ games.</p>' : ''}`
       : `<p class="muted">No confirmed hard counter yet. A card needs at least ${plural(data.matchups?.minRankGames ?? 8, 'game')} and a clearly low range before it is called one.</p>`)}

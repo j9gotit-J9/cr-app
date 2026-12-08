@@ -20,6 +20,7 @@ export function bind() {
   });
 }
 
+const num = (n) => Math.round(n).toLocaleString('en-US');
 const WORD = { win: ['Win', 'good'], loss: ['Loss', 'bad'], draw: ['Draw', 'warn'] };
 const time = (iso, tz) => new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 
@@ -97,8 +98,9 @@ function report(m, data) {
       <p class="muted small">The game gives no in-match timeline, so these are factors that stand out, not proof of what decided it.</p>`)}
     ${card('Decks', `${deck('You', m.me.cards.length ? m.me : { ...m.me, cards: [] }, data.icons)}<hr class="sep">${deck('Opponent', m.opp, data.icons)}`)}
     ${card('Towers at the end', `${towers('Your towers', m.towers.me, data.towerMax, m.score[1])}${towers('Their towers', m.towers.opp, data.towerMax, m.score[0])}
-      <p class="muted small" style="margin-top:10px">Closest view of the tower fight the data allows: the final state only.</p>`)}
-    ${replayCard(m.replay)}
+      ${m.dmg ? `<hr class="sep"><p class="small" style="margin:0"><b>Estimated tower damage:</b> you dealt about <b class="good">${num(m.dmg.dealt)}</b> (${num(m.dmg.dealtKing)} to the king, ${num(m.dmg.dealtPrincess)} to princess towers) and took about <b class="bad">${num(m.dmg.taken)}</b>. You did ${pct(m.dmg.share)} of all tower damage.</p>` : ''}
+      <p class="muted small" style="margin-top:10px">Closest view of the tower fight the data allows: the final state only. Damage numbers are estimates.</p>`)}
+    ${replayCard(m.replay, m)}
     ${(() => { const n = getNote(keyFor('a', m.opp.arch)); return n ? card(`Your note: ${m.opp.arch} decks`, `<p style="white-space:pre-wrap;margin:0">${esc(n)}</p><a class="small" href="#/matchups" style="color:var(--accent)">Edit in Matchups</a>`) : ''; })()}
     ${card('Strength and elixir', `<p>${esc(gapTxt)}</p><p>${esc(leakTxt)}</p>`)}
     <button class="btn" id="share-btn" style="width:100%;margin:6px 0 14px">Share as picture</button>
