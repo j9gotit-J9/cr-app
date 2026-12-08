@@ -29,8 +29,8 @@ async function fetchPublic(s) {
 
 async function fetchCipher(s) {
   if (s.tag) return fetchPublic(s);
-  const url = `https://api.github.com/repos/${s.repo}/contents/data/analytics.enc`;
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${s.token}`, Accept: 'application/vnd.github.raw+json' } }).catch(() => { throw new Error('No connection to GitHub. Check your signal and try again.'); });
+  const url = `https://api.github.com/repos/${s.repo}/contents/data/analytics.enc?_=${Date.now()}`;   // cache-buster: GitHub lets browsers reuse an answer for 60 s
+  const res = await fetch(url, { cache: 'no-store', headers: { Authorization: `Bearer ${s.token}`, Accept: 'application/vnd.github.raw+json' } }).catch(() => { throw new Error('No connection to GitHub. Check your signal and try again.'); });
   if (res.status === 401 || res.status === 403) throw new Error('GitHub rejected the token (expired or wrong repo access).');
   if (res.status === 404) throw new Error('Data file not found. Check the repo name, or wait for the first collection run.');
   if (!res.ok) throw new Error('GitHub error ' + res.status);
