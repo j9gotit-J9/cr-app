@@ -1,3 +1,4 @@
+import { loadSettings } from '../data.js';
 // Home: today's (or last session's) summary, form, trophies, collection level, top problem.
 import { actionList } from './insights.js';
 import { weeklyCard, bindWeekly } from './weekly.js';
@@ -34,7 +35,8 @@ export function render({ data, source }) {
   const counters = data.matchups?.counters || [];
   const top = counters.find((c) => c.label === 'hard counter') || counters.find((c) => c.label === 'early warning');
 
-  const fresh = source === 'sample' ? '' : `<div class="row" style="align-items:center;margin:-4px 2px 12px"><span class="muted small">Newest saved game: ${esc(ago(curve[curve.length - 1].t))}</span><button class="ghost" id="upd-btn" style="width:auto;min-height:44px;margin:0;flex:none;padding:0 14px">Update now</button></div>`;
+  const canUpd = !!(loadSettings().repo && loadSettings().token);
+  const fresh = source === 'sample' ? '' : `<div class="row" style="align-items:center;margin:-4px 2px 12px"><span class="muted small">Newest saved game: ${esc(ago(curve[curve.length - 1].t))}</span>${canUpd ? '<button class="ghost" id="upd-btn" style="width:auto;min-height:44px;margin:0;flex:none;padding:0 14px">Update now</button>' : ''}</div>`;
   return `
     <h1>Home</h1>${fresh}
     ${data.scope ? `<p class="muted small" style="margin:-6px 2px 10px">${esc(data.scope.name)} games only${data.scope.ranked && data.scope.other ? ` · ${data.scope.other} other-mode games tracked separately` : ''}</p>` : ''}

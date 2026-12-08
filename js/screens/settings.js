@@ -11,7 +11,16 @@ export function render({ data, source, note, error }) {
     <h1>Settings</h1>
     ${error ? `<div class="banner err">${esc(error)}</div>` : ''}
     ${card('Data', `<p>${status}</p><p class="muted small">${data.counts.battles} matches stored · ${data.counts.snapshots} collection snapshots · data format v${data.v ?? '?'}.</p>`)}
-    ${card('Connect your data', `
+    ${card('Sign in with your player tag', `
+      <p class="muted small">For friends: your stats are saved as a scrambled file that only your password opens. The owner has to add your tag first. Saved only on this phone.</p>
+      <form id="signin" autocomplete="off">
+        <label for="tag">Player tag (find it in the game under your name, starts with #)</label>
+        <input id="tag" type="text" autocapitalize="characters" autocorrect="off" value="${esc(s.tag || '')}" placeholder="#ABC123">
+        <label for="tpw">Your password</label>
+        <input id="tpw" type="password" autocapitalize="off" value="${s.tag ? esc(s.password || '') : ''}" placeholder="the password you gave the owner">
+        <button type="submit">Sign in</button>
+      </form>`)}
+    ${card('Owner setup (private repo)', `
       <p class="muted small">Entered once, saved only on this phone. The token needs read-only access to one repo.</p>
       <form id="conn" autocomplete="off">
         <label for="repo">Repo (owner/name)</label>
@@ -40,6 +49,12 @@ export function render({ data, source, note, error }) {
 }
 
 export function bind({ onSave, onSample }) {
+  document.getElementById('signin')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const tag = val('tag').trim();
+    if (!tag || !val('tpw')) return;
+    onSave({ tag, password: val('tpw') });
+  });
   document.getElementById('conn')?.addEventListener('submit', (e) => {
     e.preventDefault();
     onSave({ repo: val('repo').trim(), token: val('token').trim(), password: val('pw') });
