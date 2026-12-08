@@ -80,3 +80,6 @@ export function cardImg(name, icons, form = '', cls = 'ci') {
   const u = (form.includes('Hero') && e.h) || (form.includes('Evo') && e.e) || e.m;
   return u && OK.test(u) ? `<img class="${cls}" src="${esc(u)}" alt="" loading="lazy" decoding="async">` : '';
 }
+
+// "Ladder" is Trophy Road; the Path of Legend mode names all contain "Ranked".
+export const modeName = (mode) => (/ladder/i.test(mode || '') ? 'Trophy Road' : /ranked|pathoflegend/i.test(mode || '') ? 'Ranked' : String(mode || '').replace(/_/g, ' '));

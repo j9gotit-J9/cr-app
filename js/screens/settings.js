@@ -13,6 +13,8 @@ function health(data, source, s) {
   if (gen !== null && gen > 12) out.push(`<li><b>Last update ran ${span(gen)} ago.</b> Tap <b>Update now</b> on Home${s.repo && s.token ? '' : ' (needs the update token below)'}.</li>`);
   else if (gen !== null) out.push(`<li>Last update ran ${span(gen)} ago.</li>`);
   if (last !== null) out.push(`<li>Newest saved game: ${span(last)} ago.${last > 48 && gen !== null && gen < 12 ? ' Updates are working; you just have not played since.' : ''}</li>`);
+  const ot = Object.entries(data.scope?.otherTypes || {});
+  if (ot.length) out.push(`<li>Not counted (other game modes): ${ot.map(([k, n]) => `${esc(k.replace(/_/g, ' '))} ×${n}`).join(', ')}. If one of these is a mode you play for trophies, tell me.</li>`);
   if (reps) out.push(`<li>${reps} game${reps === 1 ? '' : 's'} with a replay analysis.</li>`);
   return out.length ? `<ul class="small" style="margin:6px 0 0;padding-left:18px">${out.join('')}</ul>` : '';
 }
