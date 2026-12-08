@@ -10,6 +10,17 @@ const ago = (iso) => { const m = Math.max(0, Math.round((Date.now() - Date.parse
 
 export function bind({ onUpdate }) { document.getElementById('upd-btn')?.addEventListener('click', onUpdate); bindWeekly(WEEK); }
 
+// Shown only when you are on a loss streak AND your own history says streaks cost you: win rate after 2+ losses
+// is clearly below your win rate otherwise (15+ points, 8+ games each).
+function tiltCard(data) {
+  const cur = data.results?.streaks?.current, al = data.results?.sessions?.afterLosses;
+  if (typeof cur !== 'number' || cur > -2 || !al || !al['0']) return '';
+  const base = al['0'], more = Object.entries(al).filter(([k]) => k === '3+' || Number(k) >= 2).map(([, v]) => v).reduce((a, t) => ({ n: a.n + t.n, w: a.w + t.w, l: a.l + t.l }), { n: 0, w: 0, l: 0 });
+  const wr = (t) => (t.w + t.l ? t.w / (t.w + t.l) : null);
+  if (base.n < 8 || more.n < 8 || wr(base) === null || wr(more) === null || wr(base) - wr(more) < 0.15) return '';
+  return card('Take a break?', `<p class="insight">You have lost <b class="bad">${-cur} in a row</b>. After two or more losses you win <b class="bad">${pct(wr(more))}</b> (${plural(more.n, 'game')}) vs <b>${pct(wr(base))}</b> otherwise. Your own history says the next game is usually a worse one.</p><p class="muted small">Based on your saved games; a gap this size is unlikely to be luck. It is a nudge, not a rule.</p>`);
+}
+
 export function render({ data, source }) {
   WEEK = data.weekly;
   const r = data.results, tz = data.tz, curve = r.curve || [];
@@ -56,6 +67,7 @@ export function render({ data, source }) {
       ${card('Matches saved', `<div class="mid">${data.counts.solo}</div><div class="muted small">1v1 games analyzed</div>`)}
     </div>
     ${data.damage?.avgDealt !== undefined ? card('Tower damage', `<p class="insight">You deal <b class="${data.damage.avgShare >= 0.55 ? 'good' : data.damage.avgShare <= 0.45 ? 'bad' : ''}">${pct(data.damage.avgShare)}</b> of all tower damage: about ${data.damage.avgDealt.toLocaleString('en-US')} dealt vs ${data.damage.avgTaken.toLocaleString('en-US')} taken per game.</p><a class="small" href="#/damage" style="color:var(--accent)">See the damage breakdown ›</a>`) : ''}
+    ${tiltCard(data)}
     ${card('Biggest problem right now', top
       ? `<p class="insight">Opponents with <b>${esc(top.name)}</b>: you win <b class="bad">${top.w} of ${top.n}</b> (${pct(top.wr)}, plausible range ${range(top)}).</p><span class="pill ${top.label === 'hard counter' ? 'bad' : 'warn'}">${esc(top.label)} · ${plural(top.n, 'game')}</span>${top.label === 'early warning' ? '<p class="muted small" style="margin-top:8px">Small sample: with many cards checked, some look bad by chance. It becomes a hard counter at 15+ games.</p>' : ''}`
       : `<p class="muted">No confirmed hard counter yet. A card needs at least ${plural(data.matchups?.minRankGames ?? 8, 'game')} and a clearly low range before it is called one.</p>`)}
