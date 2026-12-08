@@ -18,6 +18,13 @@ export function render({ data, source, note, error }) {
         <input id="tag" type="text" autocapitalize="characters" autocorrect="off" value="${esc(s.tag || '')}" placeholder="#ABC123">
         <label for="tpw">Your password</label>
         <input id="tpw" type="password" autocapitalize="off" value="${s.tag ? esc(s.password || '') : ''}" placeholder="the password you gave the owner">
+        <details style="margin:6px 0 10px"><summary class="small" style="cursor:pointer">Optional: let this app start updates</summary>
+          <p class="muted small">Only if the owner gave you an update key. It can start the update job and nothing else; it cannot read anyone's data.</p>
+          <label for="trepo">Repo (owner/name)</label>
+          <input id="trepo" type="text" autocapitalize="off" autocorrect="off" value="${esc(s.tag ? s.repo || '' : '')}" placeholder="owner/repo">
+          <label for="ttok">Update key</label>
+          <input id="ttok" type="password" autocapitalize="off" value="${s.tag ? esc(s.token || '') : ''}" placeholder="github_pat_…">
+        </details>
         <button type="submit">Sign in</button>
       </form>`)}
     ${card('Owner setup (private repo)', `
@@ -53,7 +60,7 @@ export function bind({ onSave, onSample }) {
     e.preventDefault();
     const tag = val('tag').trim();
     if (!tag || !val('tpw')) return;
-    onSave({ tag, password: val('tpw') });
+    onSave({ tag, password: val('tpw'), repo: val('trepo').trim(), token: val('ttok').trim() });
   });
   document.getElementById('conn')?.addEventListener('submit', (e) => {
     e.preventDefault();
