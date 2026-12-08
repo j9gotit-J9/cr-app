@@ -71,6 +71,58 @@ export function pushStart(an, hitFrom, attacker) {
   return { t: Math.max(0, t), elixir: e[bi] };
 }
 
+
+// ---- Pushes, defences and counters (from elixir spending + whether a tower then lost health) ----
+export const PUSH_SPEND = 6, PUSH_WINDOW = 8, QUIET = 0.08, COUNTER_SPEND = 5;
+const spentBetween = (e, a, b) => { let s = 0; for (let i = Math.max(1, a); i <= Math.min(e.length - 1, b); i++) s += Math.max(0, e[i - 1] - e[i]); return s; };
+const lossBetween = (an, who, a, b) => { // largest health lost by any of that side's princess towers in [a,b] frames
+  let worst = 0;
+  for (const key of Object.keys(an.towers)) if (key.startsWith(who)) { const s = cleanTower(an.towers[key]); if (!s) continue; const hi = Math.max(...s.slice(a, Math.min(s.length, b + 1))); const lo = Math.min(...s.slice(a, Math.min(s.length, b + 1))); worst = Math.max(worst, hi - lo); }
+  return worst;
+};
+/** Bursts of spending by one side: >= PUSH_SPEND elixir spent inside PUSH_WINDOW seconds. -> [{from,to,spent}] */
+export function spendBursts(an, who) {
+  const dt = an.dt, e = smooth(an[who], 0), w = Math.round(PUSH_WINDOW / dt), out = [];
+  let i = Math.round(START_SKIP / dt);
+  while (i < e.length - 1) {
+    const sp = spentBetween(e, i, i + w);
+    if (sp >= PUSH_SPEND) { let j = i + w; while (j + 1 < e.length && spentBetween(e, j - w + 1, j + 1) >= PUSH_SPEND - 1) j++; out.push({ from: i * dt, to: j * dt, spent: Math.round(spentBetween(e, i, j)) }); i = j + Math.round(4 / dt); } else i++;
+  }
+  return out;
+}
+/** Defended pushes and counter-pushes. */
+export function exchangeMoments(an, hits) {
+  const dt = an.dt, out = [], f = (t) => Math.round(t / dt);
+  const near = (a, b) => hits.some((h) => a < h.to + 4 && b > h.from - 12);   // already explained as a tower hit
+  for (const [att, def] of [['opp', 'me'], ['me', 'opp']]) {
+    for (const b of spendBursts(an, att)) {
+      if (near(b.from, b.to)) continue;
+      const dmg = lossBetween(an, def, f(b.from), f(b.to + 8)); if (dmg >= QUIET) continue;
+      // did the defender hit back soon after, and did it land?
+      const cs = spentBetween(smooth(an[def], 0), f(b.to), f(b.to + 10)), cdmg = lossBetween(an, att, f(b.to), f(b.to + 16));
+      const countered = cs >= COUNTER_SPEND && cdmg >= 0.12;
+      const mine = att === 'me';
+      let kind, title, tone, caps;
+      const when = Math.max(0, b.from - 1.5);
+      if (!mine && countered) {
+        kind = 'counter'; tone = 'good'; title = `You defended their ${b.spent}-elixir push, then countered`;
+        caps = [{ at: when, text: `They spend about ${b.spent} elixir on a push.`, hold: true }, { at: b.to, text: 'You defend it with no tower damage, which leaves you ahead on elixir.', hold: true }, { at: b.to + 2, text: `You counter-push straight away and take about ${Math.round(cdmg * 100)}% off their tower. Defending first, then punishing, is the pattern to repeat.`, hold: true }];
+      } else if (!mine) {
+        kind = 'defended'; tone = 'good'; title = `You fully defended their ${b.spent}-elixir push`;
+        caps = [{ at: when, text: `They spend about ${b.spent} elixir on a push.`, hold: true }, { at: b.to, text: 'No damage reached your towers. They are now low on elixir: this is the moment to counter-push, because they cannot defend at full strength.', hold: true }];
+      } else if (countered) {
+        kind = 'countered'; tone = 'bad'; title = `Your ${b.spent}-elixir push was defended, then they countered`;
+        caps = [{ at: when, text: `You spend about ${b.spent} elixir on a push.`, hold: true }, { at: b.to, text: 'They defend it cleanly. Your elixir is low and their counter is coming.', hold: true }, { at: b.to + 2, text: `Their counter takes about ${Math.round(cdmg * 100)}% off your tower. Next time, hold back one defender or send a smaller push when their key cards are ready.`, hold: true }];
+      } else {
+        kind = 'wasted'; tone = 'bad'; title = `Your ${b.spent}-elixir push did no damage`;
+        caps = [{ at: when, text: `You spend about ${b.spent} elixir on a push.`, hold: true }, { at: b.to, text: 'It was defended without losing a tower. Pushes into a fully ready defence rarely work. Wait until they spend elixir elsewhere, or add support for a few more seconds.', hold: true }];
+      }
+      out.push({ kind, side: mine ? 'me' : 'opp', start: when, hit: b.from, end: b.to + (countered ? 6 : 1), score: 1.5 + b.spent * 0.25 + (countered ? 1.5 : 0), title, tone, captions: caps });
+    }
+  }
+  return out;
+}
+
 /** Everything the screen needs: moments sorted by importance, each with a lead-in time and captions. */
 export function findMoments(an) {
   const list = [];
@@ -103,5 +155,7 @@ export function findMoments(an) {
       ],
     });
   }
-  return list.sort((a, b) => b.score - a.score).slice(0, 8).sort((a, b) => a.hit - b.hit);
+  const hits = list.filter((m) => m.kind === 'damage');
+  for (const m of exchangeMoments(an, hits)) if (!list.some((o) => Math.abs(o.hit - m.hit) < 6)) list.push(m);
+  return list.sort((a, b) => b.score - a.score).slice(0, 10).sort((a, b) => a.hit - b.hit);
 }
