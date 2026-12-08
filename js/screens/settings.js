@@ -1,8 +1,11 @@
 // Settings: connect the app to the private data repo (once), or go back to sample data.
 import { card, esc } from '../ui.js';
 import { loadSettings } from '../data.js';
+import { matchesCsv, downloadText } from '../export.js';
+let DATA = null;
 
 export function render({ data, source, note, error }) {
+  DATA = data;
   const s = loadSettings();
   const status = source === 'sample'
     ? 'Showing <b>sample data</b> (not your real matches).'
@@ -11,6 +14,8 @@ export function render({ data, source, note, error }) {
     <h1>Settings</h1>
     ${error ? `<div class="banner err">${esc(error)}</div>` : ''}
     ${card('Data', `<p>${status}</p><p class="muted small">${data.counts.battles} matches stored · ${data.counts.snapshots} collection snapshots · data format v${data.v ?? '?'}.</p>`)}
+    ${card('Back up your games', `<p class="small">Saves your recent games as a spreadsheet file (CSV) you can open in Excel, Numbers or Google Sheets. WHY: the game itself only keeps about 25 battles, so a copy of your own is worth having.</p>
+      <button type="button" id="csv-btn">Download games (CSV)</button><p class="muted small" id="csv-note"></p>`)}
     ${card('Sign in with your player tag', `
       <p class="muted small">For friends: your stats are saved as a scrambled file that only your password opens. The owner has to add your tag first. Saved only on this phone.</p>
       <form id="signin" autocomplete="off">
@@ -56,6 +61,11 @@ export function render({ data, source, note, error }) {
 }
 
 export function bind({ onSave, onSample }) {
+  document.getElementById('csv-btn')?.addEventListener('click', () => {
+    const n = DATA?.matches?.length || 0;
+    downloadText('cr-games.csv', matchesCsv(DATA?.matches, DATA?.tz));
+    document.getElementById('csv-note').textContent = `Saved ${n} games.`;
+  });
   document.getElementById('signin')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const tag = val('tag').trim();

@@ -79,3 +79,5 @@ input.search { margin-bottom: 8px; }
 .wb{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:11px;color:var(--muted)}
 .wb i{display:block;width:100%;background:var(--accent);border-radius:4px 4px 0 0;min-height:3px}
 .wb i.full{background:var(--good)}.wb i.none{background:var(--line)}
+
+.ghost.on{border-color:var(--accent);color:var(--accent);font-weight:700}
