@@ -74,11 +74,15 @@ export function rangeBar(t) {
 // Card picture from Supercell's own asset host (addresses come from the official card list).
 // form: 'Evo' | 'Hero' | 'Evo+Hero' | '' ; falls back to the plain picture, or nothing (text stays).
 const OK = /^https:\/\/api-assets\.clashroyale\.com\//;
+// A card without artwork (brand-new card, or the picture failed to load) gets a letter tile instead of nothing.
+const initials = (name) => String(name || '?').replace(/[^A-Za-z0-9 .]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?';
+export const cardPlaceholder = (name, cls = 'ci') => `<span class="${cls} ci-ph" role="img" aria-label="${esc(name)}">${esc(initials(name))}</span>`;
+
 export function cardImg(name, icons, form = '', cls = 'ci') {
   const e = icons?.[name];
-  if (!e) return '';
-  const u = (form.includes('Hero') && e.h) || (form.includes('Evo') && e.e) || e.m;
-  return u && OK.test(u) ? `<img class="${cls}" src="${esc(u)}" alt="" loading="lazy" decoding="async">` : '';
+  const u = e && ((form.includes('Hero') && e.h) || (form.includes('Evo') && e.e) || e.m);
+  if (!u || !OK.test(u)) return cardPlaceholder(name, cls);
+  return `<img class="${cls}" src="${esc(u)}" alt="" data-n="${esc(name)}" loading="lazy" decoding="async">`;
 }
 
 // "Ladder" is Trophy Road; the Path of Legend mode names all contain "Ranked".

@@ -82,7 +82,10 @@ function draw() {
 }
 
 // A picture that fails to load (offline, blocked) just disappears; the card name text is always there.
-window.addEventListener('error', (e) => { if (e.target?.classList?.contains('ci')) e.target.style.display = 'none'; }, true);
+window.addEventListener('error', (e) => {
+  const t = e.target;
+  if (t?.tagName === 'IMG' && t.classList.contains('ci')) { const span = document.createElement('span'); span.className = t.className + ' ci-ph'; span.setAttribute('role', 'img'); span.setAttribute('aria-label', t.dataset.n || ''); span.textContent = (t.dataset.n || '?').replace(/[^A-Za-z0-9 .]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?'; t.replaceWith(span); }
+}, true);
 window.addEventListener('hashchange', draw);
 app.addEventListener('click', async (e) => { if (e.target.closest('#retry')) { app.innerHTML = '<p class="muted">Loading…</p>'; await reload(); } });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
