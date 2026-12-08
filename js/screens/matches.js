@@ -3,6 +3,7 @@ import { card, esc, pct, dayKey, prettyDate, notEnough } from '../ui.js';
 import { deckGrid } from '../deckview.js';
 import { drawMatch, shareCanvas } from '../share.js';
 import { getNote, keyFor } from '../notes.js';
+import { replayCard } from '../replay.js';
 
 let DATA = null;
 export function bind() {
@@ -81,6 +82,7 @@ function report(m, data) {
     ${card('Decks', `${deck('You', m.me.cards.length ? m.me : { ...m.me, cards: [] }, data.icons)}<hr class="sep">${deck('Opponent', m.opp, data.icons)}`)}
     ${card('Towers at the end', `${towers('Your towers', m.towers.me, data.towerMax, m.score[1])}${towers('Their towers', m.towers.opp, data.towerMax, m.score[0])}
       <p class="muted small" style="margin-top:10px">Closest view of the tower fight the data allows: the final state only.</p>`)}
+    ${replayCard(m.replay)}
     ${(() => { const n = getNote(keyFor('a', m.opp.arch)); return n ? card(`Your note: ${m.opp.arch} decks`, `<p style="white-space:pre-wrap;margin:0">${esc(n)}</p><a class="small" href="#/matchups" style="color:var(--accent)">Edit in Matchups</a>`) : ''; })()}
     ${card('Strength and elixir', `<p>${esc(gapTxt)}</p><p>${esc(leakTxt)}</p>`)}
     <button class="btn" id="share-btn" style="width:100%;margin:6px 0 14px">Share as picture</button>
