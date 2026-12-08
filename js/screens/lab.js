@@ -28,7 +28,7 @@ export function bind() {
   exit.addEventListener('click', () => end(''));
   file.addEventListener('change', async () => {
     const f = file.files[0]; if (!f || state.busy) return;
-    state.busy = true; list.innerHTML = ''; prog.textContent = 'Opening video…';
+    state.busy = true; list.innerHTML = ''; prog.textContent = 'Opening video… (this can take a few seconds for long recordings)';
     try {
       const { openVideo, analyze } = await import('../lab/analyzer.js'); const { findMoments } = await import('../lab/moments.js');
       const v = await openVideo(f);
@@ -38,7 +38,7 @@ export function bind() {
       prog.textContent = state.moments.length ? 'Tap a moment to replay it with commentary.' : 'No big moments found: no large tower hits or long elixir gaps in this recording.';
       list.innerHTML = card('Key moments', state.moments.map(row).join('<div style="height:8px"></div>'));
       showSave();
-    } catch (e) { prog.textContent = `Could not read that video: ${e.message}`; } finally { state.busy = false; }
+    } catch (e) { document.querySelectorAll('body > video').forEach((x) => x.remove()); prog.textContent = `Could not read that video: ${e.message}`; } finally { state.busy = false; }
   });
   function showSave() {
     if (!state.moments?.length) { saveBox.innerHTML = ''; return; }
