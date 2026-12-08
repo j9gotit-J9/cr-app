@@ -1,5 +1,5 @@
 // Deck swap tester: take a card out, put another in, and see what your own games say.
-import { card, esc, pct, range, cardImg, notEnough } from '../ui.js';
+import { card, esc, pct, range, cardImg, notEnough, plural } from '../ui.js';
 
 let DATA = null;
 const sel = { out: null, inn: null };
@@ -13,11 +13,11 @@ const elx = (d, cards) => {
 };
 
 function verdict(o, i, min) {
-  if (!i || i.n < min) return `<p class="muted">You have under ${min} games with this card in your deck, so your history cannot judge it. Try it and check back.</p>`;
-  if (!o || o.n < min) return `<p class="muted">Under ${min} games with the card you are removing, so there is nothing solid to compare with.</p>`;
+  if (!i || i.n < min) return `<p class="muted">You have under ${plural(min, 'game')} with this card in your deck, so your history cannot judge it. Try it and check back.</p>`;
+  if (!o || o.n < min) return `<p class="muted">Under ${plural(min, 'game')} with the card you are removing, so there is nothing solid to compare with.</p>`;
   if (i.lo > o.hi) return `<p class="insight">Your games back this swap: <b>${pct(i.wr)}</b> with ${esc(sel.inn)} vs <b>${pct(o.wr)}</b> with ${esc(sel.out)}, and the ranges do not overlap.</p>`;
   if (i.hi < o.lo) return `<p class="insight">Your games argue against this swap: <b>${pct(i.wr)}</b> with ${esc(sel.inn)} vs <b>${pct(o.wr)}</b> with ${esc(sel.out)}, and the ranges do not overlap.</p>`;
-  return `<p class="insight">Can't tell yet: <b>${pct(i.wr)}</b> with ${esc(sel.inn)} (${i.n} games) vs <b>${pct(o.wr)}</b> with ${esc(sel.out)} (${o.n}). The ranges overlap, so the gap could be chance.</p>`;
+  return `<p class="insight">Can't tell yet: <b>${pct(i.wr)}</b> with ${esc(sel.inn)} (${plural(i.n, 'game')}) vs <b>${pct(o.wr)}</b> with ${esc(sel.out)} (${o.n}). The ranges overlap, so the gap could be chance.</p>`;
 }
 
 function result() {

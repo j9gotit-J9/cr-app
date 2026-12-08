@@ -1,5 +1,5 @@
 // Insights: the full "Do this next" list. Home shows the top three using the same renderer.
-import { card, esc } from '../ui.js';
+import { card, esc, plural } from '../ui.js';
 
 const PILL = { strong: 'good', moderate: '', early: 'warn' };
 const MEANING = { strong: 'Strong: 30+ games and the range clearly supports it.', moderate: 'Moderate: the range supports it, with a smaller sample.', early: 'Early: a visible gap that more games must confirm.' };
@@ -9,7 +9,7 @@ export function actionList(actions, limit = 99) {
   if (!list.length) return '<p class="muted">Not enough data yet. Actions appear once a pattern has at least 8 games behind it, and each one shows how many games it rests on.</p>';
   return list.map((a, i) => `<div class="crow"><div class="top"><b>${i + 1}. ${esc(a.title)}</b></div>
     <p class="small" style="margin:4px 0 6px">${esc(a.detail)}</p>
-    <span class="pill ${PILL[a.confidence] || ''}">${esc(a.confidence)} · ${a.n} games</span>
+    <span class="pill ${PILL[a.confidence] || ''}">${esc(a.confidence)} · ${plural(a.n, 'game')}</span>
     ${a.link ? ` <a class="small" href="${esc(a.link)}" style="color:var(--accent);margin-left:6px">See the data ›</a>` : ''}</div>`).join('');
 }
 

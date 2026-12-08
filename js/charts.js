@@ -37,7 +37,7 @@ export function hourHeat(heatmap, minN = 5) {
     cells += `<rect x="${L + w * cw}" y="${rowY(d)}" width="${cw - 3}" height="${ch}" rx="5" fill="${ok ? `hsl(${Math.round(r * 120)} 50% 30%)` : 'var(--line)'}" opacity="${ok ? 1 : 0.4}"/>`
       + (ok ? `<text x="${L + w * cw + (cw - 3) / 2}" y="${rowY(d) + 18}" text-anchor="middle" font-size="12" font-weight="600" fill="#fff">${Math.round(r * 100)}</text>` : '');
   }
-  const cols = wins.map((n, w) => `<text x="${L + w * cw + (cw - 3) / 2}" y="12" text-anchor="middle" font-size="10" fill="var(--muted)">${n}</text>`).join('');
+  const cols = wins.map((n, w) => `<text x="${L + w * cw + (cw - 3) / 2}" y="12" text-anchor="middle" font-size="11" fill="var(--muted)">${n}</text>`).join('');
   const rows = days.map((n, d) => `<text x="0" y="${rowY(d) + 18}" font-size="11" ${d === 7 ? 'font-weight="700" fill="var(--text)"' : 'fill="var(--muted)"'}>${n}</text>`).join('');
   return svg(W, rowY(7) + ch + 4, cols + rows + cells, 'Win rate by weekday and time of day');
 }
@@ -96,7 +96,7 @@ export function radar(vs) {
   const shape = ax.map(([, t], i) => pt(i, Math.max(0.04, t.wr)).map((v) => v.toFixed(1)).join(',')).join(' ');
   const dots = ax.map(([, t], i) => { const [x, y] = pt(i, Math.max(0.04, t.wr)); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${t.wr >= 0.5 ? 'var(--good)' : 'var(--bad)'}"/>`; }).join('');
   const labels = ax.map(([k, t], i) => { const [x, y] = pt(i, 1.38); const anc = x < cx - 8 ? 'end' : x > cx + 8 ? 'start' : 'middle';
-    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anc}" font-size="11" fill="var(--text)">${esc(k)}</text><text x="${x.toFixed(1)}" y="${(y + 13).toFixed(1)}" text-anchor="${anc}" font-size="10" fill="var(--muted)">${Math.round(t.wr * 100)}% · ${t.n}</text>`; }).join('');
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anc}" font-size="11" fill="var(--text)">${esc(k)}</text><text x="${x.toFixed(1)}" y="${(y + 13).toFixed(1)}" text-anchor="${anc}" font-size="11" fill="var(--muted)">${Math.round(t.wr * 100)}% · ${t.n}</text>`; }).join('');
   return svg(W, H, `${ring(1)}${ring(0.5, true)}${spokes}<polygon points="${shape}" fill="var(--accent)" fill-opacity="0.22" stroke="var(--accent)" stroke-width="2"/>${dots}${labels}`, 'Deck win rate by opponent deck type');
 }
 
@@ -109,10 +109,10 @@ export function synergyMatrix(m, minN = 8) {
     const t = m.cells[`${i}-${j}`], ok = t && t.n >= minN && t.wr !== null;
     const x = L + j * cw, y = T + i * cw;
     cells += `<rect x="${x + 1}" y="${y + 1}" width="${cw - 2}" height="${cw - 2}" rx="4" fill="${ok ? `hsl(${Math.round(t.wr * 120)} 50% 30%)` : 'var(--line)'}" opacity="${ok ? 1 : 0.35}"/>`
-      + (ok ? `<text x="${x + cw / 2}" y="${y + cw / 2 + 4}" text-anchor="middle" font-size="10" font-weight="600" fill="#fff">${Math.round(t.wr * 100)}</text>` : '');
+      + (ok ? `<text x="${x + cw / 2}" y="${y + cw / 2 + 4}" text-anchor="middle" font-size="11" font-weight="600" fill="#fff">${Math.round(t.wr * 100)}</text>` : '');
   }
   const short = (n) => (n.length > 8 ? n.slice(0, 7) + '…' : n);
-  const rows = m.cards.map((n, i) => `<text x="${L - 4}" y="${T + i * cw + cw / 2 + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${esc(short(n))}</text>`).join('');
-  const cols = m.cards.map((n, j) => `<text transform="translate(${L + j * cw + cw / 2 - 2},${T - 4}) rotate(-60)" font-size="10" fill="var(--muted)">${esc(short(n))}</text>`).join('');
+  const rows = m.cards.map((n, i) => `<text x="${L - 4}" y="${T + i * cw + cw / 2 + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${esc(short(n))}</text>`).join('');
+  const cols = m.cards.map((n, j) => `<text transform="translate(${L + j * cw + cw / 2 - 2},${T - 4}) rotate(-60)" font-size="11" fill="var(--muted)">${esc(short(n))}</text>`).join('');
   return svg(320, T + k * cw + 4, rows + cols + cells, 'Win rate when two cards share a deck');
 }

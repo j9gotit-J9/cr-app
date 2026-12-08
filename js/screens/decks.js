@@ -1,7 +1,7 @@
 // Decks: win rate per deck, per-card results, and card-pair/trio synergy.
 import { radar, synergyMatrix } from '../charts.js';
 import { deckGrid } from '../deckview.js';
-import { card, esc, pct, range, record, rangeBar, notEnough, cardImg } from '../ui.js';
+import { card, esc, pct, range, record, rangeBar, notEnough, cardImg, plural } from '../ui.js';
 
 let ICONS = {};
 
@@ -25,7 +25,7 @@ export function render({ data }) {
   if (!d || !d.sample) return `<h1>Decks</h1>${card('', notEnough('decks'))}`;
   const up = d.byCard.filter((r) => (r.vsOverall ?? 0) > 0).sort((a, b) => b.vsOverall - a.vsOverall).slice(0, 5);
   const down = d.byCard.filter((r) => (r.vsOverall ?? 0) < 0).sort((a, b) => a.vsOverall - b.vsOverall).slice(0, 5);
-  const row = (r) => `<div class="crow"><div class="top"><b class="nm">${cardImg(r.name, data.icons)}${esc(r.name)}</b><span class="small ${r.vsOverall >= 0 ? 'good' : 'bad'}">${r.vsOverall >= 0 ? '+' : ''}${(r.vsOverall * 100).toFixed(0)} pts <span class="muted">(${r.n} games)</span></span></div></div>`;
+  const row = (r) => `<div class="crow"><div class="top"><b class="nm">${cardImg(r.name, data.icons)}${esc(r.name)}</b><span class="small ${r.vsOverall >= 0 ? 'good' : 'bad'}">${r.vsOverall >= 0 ? '+' : ''}${(r.vsOverall * 100).toFixed(0)} pts <span class="muted">(${plural(r.n, 'game')})</span></span></div></div>`;
   const s = d.synergy;
   return `<h1>Decks</h1>
     <p class="muted small" style="margin:-6px 2px 10px">${d.sample} ${esc(data.scope?.name ?? '')} games. Same 8 cards = same deck.</p>
@@ -53,6 +53,6 @@ function matrix(m, minN) {
   const cs = Object.entries(m.cells).filter(([k, t]) => { const [i, j] = k.split('-'); return i !== j && t.n >= minN && t.wr !== null; });
   const sorted = cs.sort((a, b) => b[1].wr - a[1].wr);
   const nm = (k) => k.split('-').map((x) => m.cards[+x]).join(' + ');
-  const ins = sorted.length >= 2 ? `Best pair here: <b>${esc(nm(sorted[0][0]))}</b> (${pct(sorted[0][1].wr)}, ${sorted[0][1].n} games); weakest: <b>${esc(nm(sorted[sorted.length - 1][0]))}</b> (${pct(sorted[sorted.length - 1][1].wr)}, ${sorted[sorted.length - 1][1].n}).` : 'Not enough games with each pair together yet.';
-  return card('Card pairs, your top 8', `<p class="insight">${ins}</p>${svg}<p class="muted small">Win % when both cards were in your deck. Pairs from the same deck often share the same games, so small differences are noise. Blank = under ${minN} games.</p>`);
+  const ins = sorted.length >= 2 ? `Best pair here: <b>${esc(nm(sorted[0][0]))}</b> (${pct(sorted[0][1].wr)}, ${plural(sorted[0][1].n, 'game')}); weakest: <b>${esc(nm(sorted[sorted.length - 1][0]))}</b> (${pct(sorted[sorted.length - 1][1].wr)}, ${sorted[sorted.length - 1][1].n}).` : 'Not enough games with each pair together yet.';
+  return card('Card pairs, your top 8', `<p class="insight">${ins}</p>${svg}<p class="muted small">Win % when both cards were in your deck. Pairs from the same deck often share the same games, so small differences are noise. Blank = under ${plural(minN, 'game')}.</p>`);
 }

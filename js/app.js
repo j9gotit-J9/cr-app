@@ -59,8 +59,12 @@ function draw() {
   const name = parts[0] || 'home';
   const arg = parts[1] ? decodeURIComponent(parts[1]) : undefined;
   const mod = ROUTES[name] || home;
-  const banner = state.source === 'sample' && name !== 'settings'
+  // Signed in but the load failed: say so on every screen (the numbers below are only sample data).
+  const failed = state.error && name !== 'settings'
+    ? `<div class="banner err"><b>Could not load your data.</b> ${esc(state.error)}<br><span class="small">What you see below is sample data, not yours.</span><br><button type="button" id="retry" class="ghost" style="margin:8px 8px 0 0;width:auto;min-height:44px;padding:0 16px">Try again</button><a href="#/settings" style="color:inherit">Check Settings</a></div>` : '';
+  const sampleBanner = state.source === 'sample' && !state.error && name !== 'settings'
     ? (name === 'home' ? WELCOME : '<div class="banner">Sample data. Sign in or connect your data in <a href="#/settings" style="color:inherit">Settings</a>.</div>') : '';
+  const banner = failed || sampleBanner;
   app.innerHTML = banner + mod.render({ ...state, route: name, arg });
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (TAB_OF[name] || (name === 'home' ? 'home' : 'more'))));
   window.scrollTo(0, 0);
@@ -74,6 +78,7 @@ function draw() {
 // A picture that fails to load (offline, blocked) just disappears; the card name text is always there.
 window.addEventListener('error', (e) => { if (e.target?.classList?.contains('ci')) e.target.style.display = 'none'; }, true);
 window.addEventListener('hashchange', draw);
+app.addEventListener('click', async (e) => { if (e.target.closest('#retry')) { app.innerHTML = '<p class="muted">Loading…</p>'; await reload(); } });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 // Ask for fresh data when the app opens or returns to the front (at most every 20 minutes).
 const auto = () => { if (due()) update({ manual: false }); };

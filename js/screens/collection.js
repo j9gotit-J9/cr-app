@@ -1,5 +1,5 @@
 // Collection: how my card levels compare with the opponents I face, what to upgrade, what is missing.
-import { card, esc, pct, notEnough, spark, cardImg } from '../ui.js';
+import { card, esc, pct, notEnough, spark, cardImg, plural } from '../ui.js';
 import { distBars, gapColor } from '../charts.js';
 
 const bar = (v, col = 'var(--accent)') => `<div class="bar"><i style="width:${Math.max(3, Math.min(100, Math.round(v * 100)))}%;background:${col}"></i></div>`;
@@ -36,7 +36,7 @@ export function render({ data }) {
 
   const miss = c.missing.slice(0, 5);
   const missCard = card('Missing Evo / Hero', miss.length
-    ? `<p class="insight">Each unlock is worth +5 Collection Level. Ranked by how often <i>you</i> play the card, then how often opponents bring that form.</p>${rows(miss.map((m) => ({ name: `${m.kind} ${m.name}`, right: `${m.used}× in your decks`, note: `Opponents had it ${m.oppSeen} times in ${m.oppN} games with the card` })))}`
+    ? `<p class="insight">Each unlock is worth +5 Collection Level. Ranked by how often <i>you</i> play the card, then how often opponents bring that form.</p>${rows(miss.map((m) => ({ name: `${m.kind} ${m.name}`, right: `${m.used}× in your decks`, note: `Opponents had it ${m.oppSeen} times in ${plural(m.oppN, 'game')} with the card` })))}`
     : '<p class="muted">No missing Evo or Hero unlocks found.</p>');
 
   const dist = card('Level distribution', `<p class="insight">${maxed} of your ${c.cards.length} cards are maxed and ${low} are 3+ levels below max. Blue is you, grey is the opponents you faced.</p>${distBars(c.oppGapHist, c.myGapHist) || notEnough('the distribution')}`);

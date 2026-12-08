@@ -1,5 +1,5 @@
 // Settings: connect the app to the private data repo (once), or go back to sample data.
-import { card, esc } from '../ui.js';
+import { card, esc, plural } from '../ui.js';
 import { loadSettings } from '../data.js';
 import { matchesCsv, downloadText } from '../export.js';
 let DATA = null;
@@ -77,7 +77,7 @@ export function bind({ onSave, onSample }) {
   document.getElementById('csv-btn')?.addEventListener('click', () => {
     const n = DATA?.matches?.length || 0;
     downloadText('cr-games.csv', matchesCsv(DATA?.matches, DATA?.tz));
-    document.getElementById('csv-note').textContent = `Saved ${n} games.`;
+    document.getElementById('csv-note').textContent = `Saved ${plural(n, 'game')}.`;
   });
   document.getElementById('signin')?.addEventListener('submit', (e) => {
     e.preventDefault();

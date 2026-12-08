@@ -1,6 +1,7 @@
 // Small view helpers shared by every screen. All text from data goes through esc().
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;   // "1 game", "2 games"
 export const pct = (x, d = 0) => (x === null || x === undefined ? '–' : (x * 100).toFixed(d) + '%');
 export const range = (t) => `${pct(t.lo)}–${pct(t.hi)}`;
 export const record = (t) => `${t.w}–${t.l}${t.d ? `–${t.d}` : ''}`;
