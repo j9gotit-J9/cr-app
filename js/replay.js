@@ -8,14 +8,14 @@ function chart(r) {
   const W = 320, H = 150, L = 24, R = 6, T = 8, B = 20, n = r.series.me.length - 1;
   const x = (i) => L + (i / n) * (W - L - R), y = (v) => T + (1 - v / 10) * (H - T - B);
   const path = (a) => a.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  const grid = [0, 5, 10].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 4}" y="${y(v) + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${v}</text>`).join('');
+  const grid = [0, 5, 10].map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 4}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${v}</text>`).join('');
   const dot = (p, side, a) => { const i = Math.min(n, Math.max(0, 180 - p.c)); return `<circle cx="${x(i).toFixed(1)}" cy="${y(a[i]).toFixed(1)}" r="2.6" fill="${side === 'me' ? 'var(--accent)' : 'var(--bad)'}" stroke="var(--bg, #0b1117)" stroke-width="1"/>`; };
   const dots = ['me', 'opp'].map((s) => (r.plays[s] || []).map((p) => dot(p, s, r.series[s])).join('')).join('');
   const dbl = x(120);
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Elixir of both players over the game, with each card play marked" style="display:block">${grid}
-    <line x1="${dbl}" x2="${dbl}" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-dasharray="3 3"/><text x="${dbl + 3}" y="${T + 9}" font-size="9" fill="var(--muted)">double elixir</text>
+    <line x1="${dbl}" x2="${dbl}" y1="${T}" y2="${H - B}" stroke="var(--muted)" stroke-dasharray="3 3"/><text x="${dbl + 3}" y="${T + 9}" font-size="10" fill="var(--muted)">double elixir</text>
     <path d="${path(r.series.opp)}" fill="none" stroke="var(--bad)" stroke-width="1.6" opacity="0.9"/><path d="${path(r.series.me)}" fill="none" stroke="var(--accent)" stroke-width="1.8"/>${dots}
-    <text x="${L}" y="${H - 5}" font-size="10" fill="var(--muted)">3:00</text><text x="${W - R}" y="${H - 5}" text-anchor="end" font-size="10" fill="var(--muted)">0:00</text></svg>
+    <text x="${L}" y="${H - 5}" font-size="11" fill="var(--muted)">3:00</text><text x="${W - R}" y="${H - 5}" text-anchor="end" font-size="11" fill="var(--muted)">0:00</text></svg>
     <p class="small" style="margin:4px 0 0"><span style="color:var(--accent)">●</span> You &nbsp; <span style="color:var(--bad)">●</span> Opponent &nbsp; <span class="muted">dots are card plays</span></p>`;
 }
 

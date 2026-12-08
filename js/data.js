@@ -21,7 +21,7 @@ export async function playerId(tag) {
   return [...new Uint8Array(h)].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 async function fetchPublic(s) {
-  const res = await fetch(`data/${await playerId(s.tag)}.enc`, { cache: 'no-store' });
+  const res = await fetch(`data/${await playerId(s.tag)}.enc`, { cache: 'no-store' }).catch(() => { throw new Error('No connection. Check your signal and try again.'); });
   if (res.status === 404) throw new Error('No stats for that player tag yet. It has to be added first; if it was just added, wait for the next update.');
   if (!res.ok) throw new Error('Could not load your stats (error ' + res.status + ').');
   return new Uint8Array(await res.arrayBuffer());
@@ -30,7 +30,7 @@ async function fetchPublic(s) {
 async function fetchCipher(s) {
   if (s.tag) return fetchPublic(s);
   const url = `https://api.github.com/repos/${s.repo}/contents/data/analytics.enc`;
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${s.token}`, Accept: 'application/vnd.github.raw+json' } });
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${s.token}`, Accept: 'application/vnd.github.raw+json' } }).catch(() => { throw new Error('No connection to GitHub. Check your signal and try again.'); });
   if (res.status === 401 || res.status === 403) throw new Error('GitHub rejected the token (expired or wrong repo access).');
   if (res.status === 404) throw new Error('Data file not found. Check the repo name, or wait for the first collection run.');
   if (!res.ok) throw new Error('GitHub error ' + res.status);

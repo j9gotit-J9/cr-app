@@ -1,5 +1,5 @@
 // Matches list (grouped by day) and the per-match report.
-import { card, esc, pct, dayKey, prettyDate, notEnough } from '../ui.js';
+import { card, esc, pct, dayKey, prettyDate, notEnough, plural } from '../ui.js';
 import { deckGrid } from '../deckview.js';
 import { drawMatch, shareCanvas } from '../share.js';
 import { getNote, keyFor } from '../notes.js';
@@ -44,7 +44,7 @@ function groupsHtml(data) {
     groups[groups.length - 1].items.push(m);
   }
   const w = ms.filter((m) => m.result === 'win').length, l = ms.filter((m) => m.result === 'loss').length;
-  return `<p class="muted small" style="margin:0 2px 10px">${ms.length} games shown · ${w} wins, ${l} losses</p>` +
+  return `<p class="muted small" style="margin:0 2px 10px">${plural(ms.length, 'game')} shown · ${w} wins, ${l} losses</p>` +
     groups.map((g) => card(prettyDate(g.t, tz), `<div class="list">${g.items.map((m) => row(m, tz)).join('')}</div>`)).join('');
 }
 

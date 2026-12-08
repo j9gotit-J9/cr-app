@@ -1,3 +1,4 @@
+import { plural } from './ui.js';
 // Share a report as a picture. Drawn by hand on a canvas (text only, no card art), so it is
 // never blocked by cross-site image rules. It contains no names, no tokens, no data password.
 const W = 1080, H = 1350;
@@ -60,14 +61,14 @@ export function drawMatch(m, tz, prettyDate, time) {
 export function drawWeek(w, pct) {
   const { c, ctx } = canvas();
   text(ctx, 'My week', 60, 120, { size: 80, weight: 800 });
-  text(ctx, `${w.games} games · ${w.daysPlayed} day${w.daysPlayed === 1 ? '' : 's'} · last 7 days`, 60, 175, { size: 30, color: C.muted });
+  text(ctx, `${plural(w.games, 'game')} · ${w.daysPlayed} day${w.daysPlayed === 1 ? '' : 's'} · last 7 days`, 60, 175, { size: 30, color: C.muted });
   box(ctx, 220, 230);
   text(ctx, `${w.w}–${w.l}`, 90, 360, { size: 130, weight: 800 });
   text(ctx, pct(w.wr), W - 90, 335, { size: 80, weight: 800, align: 'right', color: C.accent });
   text(ctx, `range ${pct(w.lo)}–${pct(w.hi)}`, W - 90, 395, { size: 28, color: C.muted, align: 'right' });
   box(ctx, 480, 700);
   let y = 550; const line = (k, v) => { text(ctx, k, 90, y, { size: 26, color: C.muted, weight: 700 }); y = para(ctx, v, 90, y + 48, W - 200, { size: 36, weight: 700 }) + 30; };
-  if (w.compare) line('VS THE WEEK BEFORE', `${w.compare.pts === 0 ? 'Same' : `${w.compare.pts > 0 ? 'Up' : 'Down'} ${Math.abs(w.compare.pts)} points`} (${pct(w.compare.prevWr)}, ${w.compare.prevN} games)${w.compare.clear ? '' : ' · not clearly different yet'}`);
+  if (w.compare) line('VS THE WEEK BEFORE', `${w.compare.pts === 0 ? 'Same' : `${w.compare.pts > 0 ? 'Up' : 'Down'} ${Math.abs(w.compare.pts)} points`} (${pct(w.compare.prevWr)}, ${plural(w.compare.prevN, 'game')})${w.compare.clear ? '' : ' · not clearly different yet'}`);
   if (w.bestDeck) line('BEST DECK TYPE', `${w.bestDeck.name} (${w.bestDeck.w}–${w.bestDeck.l})`);
   if (w.toughest) line('TOUGHEST OPPONENTS', `${w.toughest.name} decks (${w.toughest.w}–${w.toughest.l})`);
   if (w.trophyDelta !== null && w.trophyDelta !== undefined) line('TROPHIES', `${w.trophyDelta >= 0 ? '+' : ''}${w.trophyDelta} this week`);

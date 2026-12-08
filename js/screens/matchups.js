@@ -1,5 +1,5 @@
 // Matchups: counter ladder, deck-type table, heatmap of my deck type vs theirs, evo/hero, card search.
-import { card, esc, pct, range, record, rangeBar, heat, notEnough, cardImg } from '../ui.js';
+import { card, esc, pct, range, record, rangeBar, heat, notEnough, cardImg, plural } from '../ui.js';
 import { allNotes, getNote, setNote, keyFor, labelFor } from '../notes.js';
 
 let TARGETS = [];
@@ -10,7 +10,7 @@ let ICONS = {};
 
 function crow(name, t, label) {
   const cls = label === 'hard counter' ? 'bad' : label === 'early warning' || label === 'leaning against me' ? 'warn' : '';
-  return `<div class="crow"><div class="top"><b class="nm">${cardImg(name, ICONS)}${esc(name)}</b><span class="small">${record(t)} · ${pct(t.wr)} <span class="muted">(${t.n} games)</span></span></div>${rangeBar(t)}<div class="small ${cls}">${label ? esc(label) + ' · ' : ''}<span class="muted">range ${range(t)}</span></div></div>`;
+  return `<div class="crow"><div class="top"><b class="nm">${cardImg(name, ICONS)}${esc(name)}</b><span class="small">${record(t)} · ${pct(t.wr)} <span class="muted">(${plural(t.n, 'game')})</span></span></div>${rangeBar(t)}<div class="small ${cls}">${label ? esc(label) + ' · ' : ''}<span class="muted">range ${range(t)}</span></div></div>`;
 }
 
 function searchRows(q) {
@@ -26,7 +26,7 @@ function heatmap(matrix, byOpp) {
   if (!rows.length || !cols.length) return notEnough('a deck-type heatmap');
   const tpl = `grid-template-columns: 74px repeat(${cols.length}, 1fr)`;
   return `<div class="grid" style="${tpl}"><div></div>${cols.map((c) => `<div class="h">${esc(c)}</div>`).join('')}
-    ${rows.map(([me, r]) => `<div class="c r">${esc(me)}</div>${cols.map((c) => { const t = r.cells[c]; return t ? `<div class="c" style="${heat(t.wr, t.n)}" title="${t.n} games">${t.n >= 5 ? Math.round(t.wr * 100) : '·'}</div>` : '<div class="c" style="background:#141a22"></div>'; }).join('')}`).join('')}</div>
+    ${rows.map(([me, r]) => `<div class="c r">${esc(me)}</div>${cols.map((c) => { const t = r.cells[c]; return t ? `<div class="c" style="${heat(t.wr, t.n)}" title="${plural(t.n, 'game')}">${t.n >= 5 ? Math.round(t.wr * 100) : '·'}</div>` : '<div class="c" style="background:#141a22"></div>'; }).join('')}`).join('')}</div>
     <p class="muted small" style="margin-top:8px">Win % by your deck type (rows) against theirs (columns). Grey dots mean under 5 games.</p>`;
 }
 
