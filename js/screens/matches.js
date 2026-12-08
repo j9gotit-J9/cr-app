@@ -4,6 +4,8 @@ import { deckGrid } from '../deckview.js';
 import { drawMatch, shareCanvas } from '../share.js';
 import { getNote, keyFor } from '../notes.js';
 import { replayCard } from '../replay.js';
+import { getNote as getLabNote, hasNote as hasLabNote } from '../lab/notes.js';
+import { mmss } from '../lab/moments.js';
 import { modeName } from '../ui.js';
 
 let DATA = null;
@@ -23,6 +25,14 @@ export function bind() {
 
 const num = (n) => Math.round(n).toLocaleString('en-US');
 const WORD = { win: ['Win', 'good'], loss: ['Loss', 'bad'], draw: ['Draw', 'warn'] };
+function notesCard(m) {
+  const n = getLabNote(m.t); if (!n || !n.moments?.length) return '';
+  const items = n.moments.map((x) => {
+    const lesson = x.captions?.length ? x.captions[x.captions.length - 1].text : '';
+    return `<div style="margin:0 0 12px"><span class="pill ${x.tone}">${esc(mmss(x.hit))}</span> <b>${esc(x.title)}</b><div class="muted small" style="margin-top:4px">${esc(lesson)}</div></div>`;
+  }).join('');
+  return card('Replay notes', `${items}<p class="muted small" style="margin:0">From the video you analysed in the Replay lab. Saved on this phone only; the video is not kept.</p>`);
+}
 const time = (iso, tz) => new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 
 export function render({ data, route, arg }) {
@@ -64,7 +74,7 @@ function list(matches, data) {
 function row(m, tz) {
   const [word, cls] = WORD[m.result] || WORD.draw;
   return `<a href="#/match/${encodeURIComponent(m.id)}">
-    <span><b class="${cls}">${word}</b> <b>${m.score[0]}–${m.score[1]}</b><br><span class="muted small">vs ${esc(m.opp.arch)} · ${esc(time(m.t, tz))}${DATA && Object.keys(DATA.scope?.modes || {}).length > 1 ? ' · ' + modeName(m.mode) : ''}${m.replay ? ' · replay' : ''}</span></span>
+    <span><b class="${cls}">${word}</b> <b>${m.score[0]}–${m.score[1]}</b><br><span class="muted small">vs ${esc(m.opp.arch)} · ${esc(time(m.t, tz))}${DATA && Object.keys(DATA.scope?.modes || {}).length > 1 ? ' · ' + modeName(m.mode) : ''}${m.replay ? ' · replay' : ''}${hasLabNote(m.t) ? ' · replay notes' : ''}</span></span>
     <span class="chev">›</span></a>`;
 }
 
@@ -102,6 +112,7 @@ function report(m, data) {
       ${m.dmg ? `<hr class="sep"><p class="small" style="margin:0"><b>Estimated tower damage:</b> you dealt about <b class="good">${num(m.dmg.dealt)}</b> (${num(m.dmg.dealtKing)} to the king, ${num(m.dmg.dealtPrincess)} to princess towers) and took about <b class="bad">${num(m.dmg.taken)}</b>. You did ${pct(m.dmg.share)} of all tower damage.</p>` : ''}
       <p class="muted small" style="margin-top:10px">Closest view of the tower fight the data allows: the final state only. Damage numbers are estimates.</p>`)}
     ${replayCard(m.replay, m)}
+    ${notesCard(m)}
     ${(() => { const n = getNote(keyFor('a', m.opp.arch)); return n ? card(`Your note: ${m.opp.arch} decks`, `<p style="white-space:pre-wrap;margin:0">${esc(n)}</p><a class="small" href="#/matchups" style="color:var(--accent)">Edit in Matchups</a>`) : ''; })()}
     ${card('Strength and elixir', `<p>${esc(gapTxt)}</p><p>${esc(leakTxt)}</p>`)}
     <button class="btn" id="share-btn" style="width:100%;margin:6px 0 14px">Share as picture</button>
