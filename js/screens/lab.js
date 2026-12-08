@@ -9,16 +9,18 @@ export function render() {
   return `<h1>Replay lab</h1>
     <p class="muted small" style="margin:-6px 2px 10px">Pick a screen recording of a match (phone upright). It is analysed on this phone and never uploaded.</p>
     ${card('', `<input id="lab-file" type="file" accept="video/*" style="width:100%;font-size:16px"><div id="lab-prog" class="muted small" style="margin-top:8px"></div>
-      <div id="lab-stage" hidden><div style="position:relative"><video id="lab-video" playsinline controls style="width:100%;border-radius:12px;background:#000;max-height:60vh"></video><div id="lab-over" hidden></div></div></div>`)}
+      <div id="lab-stage" hidden><div style="position:relative"><video id="lab-video" playsinline muted controls style="width:100%;border-radius:12px;background:#000;max-height:60vh"></video><div id="lab-over" hidden></div></div><button type="button" id="lab-exit" class="ghost" hidden style="margin-top:8px">Exit replay (full speed)</button></div>`)}
     <div id="lab-list"></div>`;
 }
 
-const row = (m, i) => `<button class="ghost lab-m" data-i="${i}" style="text-align:left;justify-content:flex-start;height:auto;padding:10px 14px"><span class="pill ${m.tone}">${m.kind === 'damage' ? 'Tower hit' : 'Elixir gap'}</span> <b>${esc(mmss(m.hit))}</b> ${esc(m.title)}</button>`;
+const row = (m, i) => `<button class="ghost lab-m" data-i="${i}" style="text-align:left;justify-content:flex-start;height:auto;padding:10px 14px"><span class="pill ${m.tone}">${{ damage: 'Tower hit', gap: 'Elixir gap', defended: 'Defended', counter: 'Counter', countered: 'Countered', wasted: 'No damage' }[m.kind] || m.kind}</span> <b>${esc(mmss(m.hit))}</b> ${esc(m.title)}</button>`;
 
 export function bind() {
   const file = document.getElementById('lab-file'); if (!file) return;
   const prog = document.getElementById('lab-prog'), list = document.getElementById('lab-list'), stage = document.getElementById('lab-stage');
-  const video = document.getElementById('lab-video'), over = document.getElementById('lab-over');
+  const video = document.getElementById('lab-video'), over = document.getElementById('lab-over'), exit = document.getElementById('lab-exit');
+  const end = (msg) => { state.guide?.stop(); state.guide = null; video.controls = true; video.playbackRate = 1; exit.hidden = true; over.hidden = !msg; over.innerHTML = msg ? `<div class="lab-cap">${msg}</div>` : ''; if (msg) setTimeout(() => { over.hidden = true; }, 3500); };
+  exit.addEventListener('click', () => end(''));
   file.addEventListener('change', async () => {
     const f = file.files[0]; if (!f || state.busy) return;
     state.busy = true; list.innerHTML = ''; prog.textContent = 'Opening video…';
@@ -34,8 +36,8 @@ export function bind() {
   });
   list.addEventListener('click', async (e) => {
     const b = e.target.closest('.lab-m'); if (!b || !state.moments) return;
-    state.guide?.stop(); video.controls = false; stage.scrollIntoView({ block: 'start' });
+    end(''); video.controls = false; exit.hidden = false; stage.scrollIntoView({ block: 'start' });
     const { guide } = await import('../lab/player.js');
-    state.guide = guide(video, over, state.moments[+b.dataset.i], { onDone: () => { video.controls = true; over.hidden = false; over.innerHTML = '<div class="lab-cap">Replay finished. Pick another moment below.</div>'; } });
+    state.guide = guide(video, over, state.moments[+b.dataset.i], { onDone: () => end('Replay finished. Pick another moment below.') });
   });
 }
