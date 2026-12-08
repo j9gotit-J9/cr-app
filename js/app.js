@@ -10,6 +10,7 @@ import * as swap from './screens/swap.js';
 import * as war from './screens/war.js';
 import * as damage from './screens/damage.js';
 import * as records from './screens/records.js';
+import * as lab from './screens/lab.js';
 import * as scout from './screens/scout.js';
 import * as trends from './screens/trends.js';
 import * as collection from './screens/collection.js';
@@ -20,7 +21,7 @@ import { esc } from './ui.js';
 import { requestUpdate, markAttempt, due } from './updater.js';
 import { loadSettings } from './data.js';
 
-const ROUTES = { home, settings, more, matches, match: matches, matchups, decks, collection, trends, insights, meta, season, swap, war, damage, records, scout };
+const ROUTES = { home, settings, more, matches, match: matches, matchups, decks, collection, trends, insights, meta, season, swap, war, damage, records, scout, lab };
 const TAB_OF = { home: 'home', matches: 'matches', match: 'matches', matchups: 'matchups', decks: 'decks' };
 const state = { data: null, source: 'sample', note: '', error: '' };
 const app = document.getElementById('app');

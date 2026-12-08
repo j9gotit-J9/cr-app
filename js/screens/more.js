@@ -1,7 +1,7 @@
 // "More" menu: links to every screen that is not in the bottom tab bar.
 import { card } from '../ui.js';
 
-const ITEMS = [['scout', 'Scout'], ['season', 'Season'], ['collection', 'Collection'], ['meta', 'Meta'], ['trends', 'Trends'], ['damage', 'Damage'], ['records', 'Records'], ['swap', 'Swap tester'], ['war', 'Clan war'], ['insights', 'Insights']];
+const ITEMS = [['lab', 'Replay lab'], ['scout', 'Scout'], ['season', 'Season'], ['collection', 'Collection'], ['meta', 'Meta'], ['trends', 'Trends'], ['damage', 'Damage'], ['records', 'Records'], ['swap', 'Swap tester'], ['war', 'Clan war'], ['insights', 'Insights']];
 
 export function render() {
   return `<h1>More</h1>${card('', `<div class="list">
