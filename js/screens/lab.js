@@ -13,7 +13,7 @@ export function render() {
     <div id="lab-list"></div>`;
 }
 
-const row = (m, i) => `<button class="ghost lab-m" data-i="${i}" style="text-align:left;justify-content:flex-start;height:auto;padding:10px 14px"><span class="pill ${m.tone}">${{ damage: 'Tower hit', gap: 'Elixir gap', defended: 'Defended', counter: 'Counter', countered: 'Countered', wasted: 'No damage' }[m.kind] || m.kind}</span> <b>${esc(mmss(m.hit))}</b> ${esc(m.title)}</button>`;
+const row = (m, i) => `<button class="ghost lab-m" data-i="${i}" style="text-align:left;justify-content:flex-start;height:auto;padding:10px 14px"><span class="pill ${m.tone}">${{ damage: 'Tower hit', trade: 'Tower trade', gap: 'Elixir gap', cashed: 'Lead cashed', leadwasted: 'Lead wasted', cashedby: 'Their lead', leadheld: 'Lead held', defended: 'Defended', counter: 'Counter', countered: 'Countered', wasted: 'No damage', oneplay: 'One-play stop', oneplaylost: 'One-play stop', hardcounter: 'Hard counter', outcountered: 'Out-traded' }[m.kind] || m.kind}</span> <b>${esc(mmss(m.hit))}</b> ${esc(m.title)}</button>`;
 
 export function bind() {
   const file = document.getElementById('lab-file'); if (!file) return;

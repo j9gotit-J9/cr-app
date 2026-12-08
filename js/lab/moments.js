@@ -75,6 +75,7 @@ export function pushStart(an, hitFrom, attacker) {
 // ---- Pushes, defences and counters (from elixir spending + whether a tower then lost health) ----
 export const PUSH_SPEND = 6, PUSH_WINDOW = 8, QUIET = 0.08, COUNTER_SPEND = 5;
 const spentBetween = (e, a, b) => { let s = 0; for (let i = Math.max(1, a); i <= Math.min(e.length - 1, b); i++) s += Math.max(0, e[i - 1] - e[i]); return s; };
+const biggestStep = (e, a, b) => { let m = 0; for (let i = Math.max(1, a); i <= Math.min(e.length - 1, b); i++) m = Math.max(m, e[i - 1] - e[i]); return m; };
 const lossBetween = (an, who, a, b) => { // largest health lost by any of that side's princess towers in [a,b] frames
   let worst = 0;
   for (const key of Object.keys(an.towers)) if (key.startsWith(who)) { const s = cleanTower(an.towers[key]); if (!s) continue; const hi = Math.max(...s.slice(a, Math.min(s.length, b + 1))); const lo = Math.min(...s.slice(a, Math.min(s.length, b + 1))); worst = Math.max(worst, hi - lo); }
@@ -102,17 +103,31 @@ export function exchangeMoments(an, hits) {
       const cs = spentBetween(smooth(an[def], 0), f(b.to), f(b.to + 10)), cdmg = lossBetween(an, att, f(b.to), f(b.to + 16));
       const countered = cs >= COUNTER_SPEND && cdmg >= 0.12;
       const mine = att === 'me';
+      const ds = spentBetween(smooth(an[def], 0), f(b.from), f(b.to + 4));      // what the defender spent meanwhile
+      const one = biggestStep(smooth(an[def], 0), f(b.from), f(b.to + 4));       // their single biggest play
       let kind, title, tone, caps;
       const when = Math.max(0, b.from - 1.5);
       if (!mine && countered) {
         kind = 'counter'; tone = 'good'; title = `You defended their ${b.spent}-elixir push, then countered`;
         caps = [{ at: when, text: `They spend about ${b.spent} elixir on a push.`, hold: true }, { at: b.to, text: 'You defend it with no tower damage, which leaves you ahead on elixir.', hold: true }, { at: b.to + 2, text: `You counter-push straight away and take about ${Math.round(cdmg * 100)}% off their tower. Defending first, then punishing, is the pattern to repeat.`, hold: true }];
+      } else if (!mine && one >= 2 && ds <= one + 1.5 && b.spent >= one + 4) {
+        kind = 'oneplay'; tone = 'good'; title = `One ~${Math.round(one)}-elixir play of yours stopped their ${b.spent}-elixir push`;
+        caps = [{ at: when, text: `They commit about ${b.spent} elixir to a push.`, hold: true }, { at: b.to - 1, text: `You answer with a single ~${Math.round(one)}-elixir play and nothing reaches your tower. That is the best trade in the game: one card for a whole push. (Cost-based: I can see the elixir, not which card it was.)`, hold: true }];
+      } else if (!mine && ds <= b.spent - 4) {
+        kind = 'hardcounter'; tone = 'good'; title = `You stopped their ${b.spent}-elixir push for about ${Math.round(ds)}`;
+        caps = [{ at: when, text: `They commit about ${b.spent} elixir to a push.`, hold: true }, { at: b.to, text: `You stop it for about ${Math.round(ds)} elixir, so you gain roughly ${Math.round(b.spent - ds)} elixir on the exchange. Cheap answers to big pushes are how you build a lead.`, hold: true }];
       } else if (!mine) {
         kind = 'defended'; tone = 'good'; title = `You fully defended their ${b.spent}-elixir push`;
         caps = [{ at: when, text: `They spend about ${b.spent} elixir on a push.`, hold: true }, { at: b.to, text: 'No damage reached your towers. They are now low on elixir: this is the moment to counter-push, because they cannot defend at full strength.', hold: true }];
       } else if (countered) {
         kind = 'countered'; tone = 'bad'; title = `Your ${b.spent}-elixir push was defended, then they countered`;
         caps = [{ at: when, text: `You spend about ${b.spent} elixir on a push.`, hold: true }, { at: b.to, text: 'They defend it cleanly. Your elixir is low and their counter is coming.', hold: true }, { at: b.to + 2, text: `Their counter takes about ${Math.round(cdmg * 100)}% off your tower. Next time, hold back one defender or send a smaller push when their key cards are ready.`, hold: true }];
+      } else if (mine && one >= 2 && ds <= one + 1.5 && b.spent >= one + 4) {
+        kind = 'oneplaylost'; tone = 'bad'; title = `One ~${Math.round(one)}-elixir play stopped your ${b.spent}-elixir push`;
+        caps = [{ at: when, text: `You commit about ${b.spent} elixir to a push.`, hold: true }, { at: b.to - 1, text: `They stop all of it with a single ~${Math.round(one)}-elixir play, a swing of about ${Math.round(b.spent - one)} elixir to them. Next time bait that answer out first, or push in the lane where it is not ready. (Cost-based: card not identified.)`, hold: true }];
+      } else if (mine && ds <= b.spent - 4) {
+        kind = 'outcountered'; tone = 'bad'; title = `Your ${b.spent}-elixir push was stopped for about ${Math.round(ds)}`;
+        caps = [{ at: when, text: `You commit about ${b.spent} elixir to a push.`, hold: true }, { at: b.to, text: `They stop it for about ${Math.round(ds)} elixir and gain roughly ${Math.round(b.spent - ds)}. You lost the elixir trade even though no tower fell. Add support only if they are low on elixir, otherwise wait.`, hold: true }];
       } else {
         kind = 'wasted'; tone = 'bad'; title = `Your ${b.spent}-elixir push did no damage`;
         caps = [{ at: when, text: `You spend about ${b.spent} elixir on a push.`, hold: true }, { at: b.to, text: 'It was defended without losing a tower. Pushes into a fully ready defence rarely work. Wait until they spend elixir elsewhere, or add support for a few more seconds.', hold: true }];
@@ -123,6 +138,33 @@ export function exchangeMoments(an, hits) {
   return out;
 }
 
+/** Fast tower trades: you lose health on a tower and take some back within TRADE_SECS. Merged into one moment. */
+export const TRADE_SECS = 10;
+export function mergeTrades(list) {
+  const dmg = list.filter((m) => m.kind === 'damage').sort((a, b) => a.hit - b.hit), used = new Set();
+  for (let i = 0; i < dmg.length; i++) for (let j = i + 1; j < dmg.length; j++) {
+    const a = dmg[i], b = dmg[j];
+    if (used.has(a) || used.has(b) || a.side === b.side || b.hit - a.end > TRADE_SECS) continue;
+    const mine = a.side === 'me' ? a : b, theirs = a.side === 'me' ? b : a, lost = Math.round(mine.lost * 100), took = Math.round(theirs.lost * 100);
+    const ahead = took > lost + 5 ? 'you came out ahead' : lost > took + 5 ? 'they came out ahead' : 'it was an even trade';
+    used.add(a); used.add(b);
+    const first = a, second = b, pctOf = (m) => Math.round(m.lost * 100);
+    list.push({
+      kind: 'trade', side: 'both', start: Math.min(a.start, b.start), hit: first.hit, end: Math.max(a.end, b.end), score: a.score + b.score + 1,
+      title: `Tower trade: you lost ~${lost}%, they lost ~${took}% within ${Math.max(1, Math.round(Math.max(a.end, b.end) - first.hit))}s`,
+      tone: took >= lost ? 'good' : 'bad',
+      captions: [
+        { at: Math.min(a.start, b.start), text: 'Both sides are building a push at once. Whoever defends less loses more tower.', hold: true },
+        { at: first.hit, text: `${first.side === 'me' ? 'Your' : 'Their'} tower is hit first (~${pctOf(first)}%).`, hold: true },
+        { at: second.hit, text: `${second.side === 'me' ? 'Your' : 'Their'} tower answers with ~${pctOf(second)}%.` },
+        { at: Math.max(a.end, b.end), text: `Net: you lost ~${lost}% and they lost ~${took}%, so ${ahead}. ${took >= lost ? 'Trading towers while ahead on damage is fine.' : 'If you are behind in a trade, defend first instead of racing.'}`, hold: true },
+      ],
+    });
+  }
+  for (const m of used) list.splice(list.indexOf(m), 1);
+  return list;
+}
+
 /** Everything the screen needs: moments sorted by importance, each with a lead-in time and captions. */
 export function findMoments(an) {
   const list = [];
@@ -131,7 +173,7 @@ export function findMoments(an) {
     const sideName = m.tower.endsWith('left') ? 'left' : 'right', pct = Math.round(m.lost * 100), secs = Math.max(1, Math.round(m.to - m.from));
     const spent = Math.max(0, Math.round(ps.elixir - an[attacker][Math.min(an[attacker].length - 1, Math.round(m.from / an.dt))]));
     list.push({
-      kind: 'damage', side: m.side, start: ps.t, hit: m.from, end: m.to, score: m.lost * 10 + (m.destroyed ? 2 : 0),
+      kind: 'damage', side: m.side, lost: m.lost, start: ps.t, hit: m.from, end: m.to, score: m.lost * 10 + (m.destroyed ? 2 : 0),
       title: `${who} ${sideName} tower took about ${pct}% in ${secs}s`,
       tone: m.side === 'me' ? 'bad' : 'good',
       captions: [
@@ -144,18 +186,23 @@ export function findMoments(an) {
   }
   for (const m of gapMoments(an)) {
     const up = m.side === 'me' ? 'You were' : 'They were';
+    const foe = m.side === 'me' ? 'opp' : 'me', f0 = Math.round(m.from / an.dt), f1 = Math.round((m.to + 10) / an.dt);
+    const cashed = lossBetween(an, foe, f0, f1), took = Math.round(cashed * 100);
+    const kind = cashed >= 0.15 ? (m.side === 'me' ? 'cashed' : 'cashedby') : (m.side === 'me' ? 'leadwasted' : 'leadheld');
+    const verdict = { cashed: `You turned the lead into about ${took}% off their tower. That is how an elixir lead should be used.`, leadwasted: 'No tower took real damage while you were ahead. A lead only matters if you spend it: add to a push or open a second lane.', cashedby: `They turned that lead into about ${took}% off your tower. When they are well ahead, defend and wait for the lead to shrink.`, leadheld: 'They had the lead but no tower took real damage. You defended well while behind.' }[kind];
     list.push({
-      kind: 'gap', side: m.side, start: Math.max(0, m.from - 2), hit: m.from, end: m.to, score: m.peak - GAP + 1,
-      title: `${up} up to ${m.peak} elixir ahead for ${Math.round(m.to - m.from)}s`,
-      tone: m.side === 'me' ? 'good' : 'bad',
+      kind, side: m.side, start: Math.max(0, m.from - 2), hit: m.from, end: m.to, score: m.peak - GAP + 1,
+      title: `${up} up to ${m.peak} elixir ahead for ${Math.round(m.to - m.from)}s${{ cashed: ' and cashed it in', leadwasted: ' and did not use it', cashedby: ' and used it', leadheld: ' but you held' }[kind]}`,
+      tone: kind === 'cashed' || kind === 'leadheld' ? 'good' : 'bad',
       captions: [
         { at: Math.max(0, m.from - 2), text: m.side === 'me' ? 'Your elixir is climbing past theirs.' : 'Their elixir is climbing past yours.', hold: true },
         { at: m.from, text: `${up} ${GAP}+ elixir ahead from here. ${m.side === 'me' ? 'Spend it before it is wasted.' : 'Expect a push when they spend it.'}`, hold: true },
-        { at: m.to, text: `The gap closes after ${Math.round(m.to - m.from)}s (peak ${m.peak}).`, hold: true },
+        { at: m.to, text: `The gap closes after ${Math.round(m.to - m.from)}s (peak ${m.peak}). ${verdict}`, hold: true },
       ],
     });
   }
-  const hits = list.filter((m) => m.kind === 'damage');
+  mergeTrades(list);
+  const hits = list.filter((m) => m.kind === 'damage' || m.kind === 'trade');
   for (const m of exchangeMoments(an, hits)) if (!list.some((o) => Math.abs(o.hit - m.hit) < 6)) list.push(m);
   return list.sort((a, b) => b.score - a.score).slice(0, 10).sort((a, b) => a.hit - b.hit);
 }
