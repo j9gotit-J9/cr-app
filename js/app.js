@@ -11,6 +11,13 @@ import * as war from './screens/war.js';
 import * as damage from './screens/damage.js';
 import * as records from './screens/records.js';
 import * as lab from './screens/lab.js';
+import * as playbook from './screens/playbook.js';
+import * as timing from './screens/timing.js';
+import * as decklab from './screens/decklab.js';
+import * as projector from './screens/projector.js';
+import * as goals from './screens/goals.js';
+import * as journal from './screens/journal.js';
+import * as recap from './screens/recap.js';
 import * as scout from './screens/scout.js';
 import * as trends from './screens/trends.js';
 import * as collection from './screens/collection.js';
@@ -21,8 +28,8 @@ import { esc } from './ui.js';
 import { requestUpdate, markAttempt, due } from './updater.js';
 import { loadSettings } from './data.js';
 
-const ROUTES = { home, settings, more, matches, match: matches, matchups, decks, collection, trends, insights, meta, season, swap, war, damage, records, scout, lab };
-const TAB_OF = { home: 'home', matches: 'matches', match: 'matches', matchups: 'matchups', decks: 'decks' };
+const ROUTES = { home, settings, more, matches, match: matches, matchups, decks, collection, trends, insights, meta, season, swap, war, damage, records, scout, lab, playbook, timing, decklab, projector, goals, journal, recap };
+const TAB_OF = { home: 'home', matches: 'matches', match: 'matches', matchups: 'matchups', playbook: 'matchups', decks: 'decks', decklab: 'decks' };
 const state = { data: null, source: 'sample', note: '', error: '' };
 const app = document.getElementById('app');
 
@@ -58,7 +65,7 @@ const WELCOME = `<section class="card"><h2>Welcome</h2>
   <p class="muted small" style="margin-top:10px"><b>Make it an app on iPhone:</b> in Safari tap the Share button (square with an arrow), scroll down, tap <b>Add to Home Screen</b>, then <b>Add</b>. WHY: it then opens full-screen like an app and keeps your login.</p></section>`;
 
 function draw() {
-  if (!state.data) { app.innerHTML = '<p class="muted">Loading…</p>'; return; }
+  if (!state.data) { app.innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'; return; }
   const parts = location.hash.replace(/^#\/?/, '').split('?')[0].split('/');
   const name = parts[0] || 'home';
   const arg = parts[1] ? decodeURIComponent(parts[1]) : undefined;
@@ -76,7 +83,7 @@ function draw() {
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (TAB_OF[name] || (name === 'home' ? 'home' : 'more'))));
   window.scrollTo(0, 0);
   if (mod.bind) mod.bind({
-    onSave: async (s) => { saveSettings(s); app.innerHTML = '<p class="muted">Loading your data…</p>'; await reload(); if (!state.error) location.hash = '#/home'; },
+    onSave: async (s) => { saveSettings(s); app.innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'; await reload(); if (!state.error) location.hash = '#/home'; },
     onSample: async () => { clearReal(); await reload(); },
     onUpdate: () => update({ manual: true }),
   });
@@ -88,7 +95,7 @@ window.addEventListener('error', (e) => {
   if (t?.tagName === 'IMG' && t.classList.contains('ci')) { const span = document.createElement('span'); span.className = t.className + ' ci-ph'; span.setAttribute('role', 'img'); span.setAttribute('aria-label', t.dataset.n || ''); span.textContent = (t.dataset.n || '?').replace(/[^A-Za-z0-9 .]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?'; t.replaceWith(span); }
 }, true);
 window.addEventListener('hashchange', draw);
-app.addEventListener('click', async (e) => { if (e.target.closest('#retry')) { app.innerHTML = '<p class="muted">Loading…</p>'; await reload(); } });
+app.addEventListener('click', async (e) => { if (e.target.closest('#retry')) { app.innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'; await reload(); } });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 // Ask for fresh data when the app opens or returns to the front (at most every 20 minutes).
 const auto = () => { if (due()) update({ manual: false }); };

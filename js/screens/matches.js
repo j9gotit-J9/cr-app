@@ -6,11 +6,13 @@ import { getNote, keyFor } from '../notes.js';
 import { replayCard } from '../replay.js';
 import { getNote as getLabNote, hasNote as hasLabNote } from '../lab/notes.js';
 import { mmss } from '../lab/moments.js';
+import { entry, setEntry, TAGS } from '../local.js';
 import { modeName } from '../ui.js';
 
 let DATA = null;
 const F = { res: 'all', arch: '' };   // list filters; kept while the app stays open
 export function bind() {
+  { const id = decodeURIComponent(location.hash.split('/')[2] || ''); if (id) bindJournal(DATA?.matches?.find((x) => x.id === id)); }
   const redraw = () => { const el = document.getElementById('mlist'); if (el && DATA) el.innerHTML = groupsHtml(DATA); document.querySelectorAll('#mfilt [data-res]').forEach((b) => b.classList.toggle('on', b.dataset.res === F.res)); };
   document.getElementById('mfilt')?.addEventListener('click', (e) => { const b = e.target.closest('[data-res]'); if (b) { F.res = b.dataset.res; redraw(); } });
   document.getElementById('march')?.addEventListener('change', (e) => { F.arch = e.target.value; redraw(); });
@@ -25,6 +27,17 @@ export function bind() {
 
 const num = (n) => Math.round(n).toLocaleString('en-US');
 const WORD = { win: ['Win', 'good'], loss: ['Loss', 'bad'], draw: ['Draw', 'warn'] };
+function journalCard(m) {
+  const e = entry(m.t);
+  return card('My notes', `<div id="jn-tags">${TAGS.map((t) => `<button type="button" class="tag ${e.tags.includes(t) ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+    <textarea id="jn-note" maxlength="600" placeholder="What happened? What would you do differently?" style="margin-top:8px">${esc(e.note)}</textarea><p class="muted small" style="margin:6px 0 0">Saved on this phone as you type. See all in Journal.</p>`);
+}
+export function bindJournal(m) {
+  const tags = document.getElementById('jn-tags'), note = document.getElementById('jn-note'); if (!tags || !m) return;
+  const save = () => setEntry(m.t, { tags: [...tags.querySelectorAll('.on')].map((b) => b.dataset.t), note: note.value });
+  tags.addEventListener('click', (ev) => { const b = ev.target.closest('[data-t]'); if (!b) return; b.classList.toggle('on'); save(); });
+  note.addEventListener('input', save);
+}
 function notesCard(m) {
   const n = getLabNote(m.t); if (!n || !n.moments?.length) return '';
   const items = n.moments.map((x) => {
@@ -74,7 +87,7 @@ function list(matches, data) {
 function row(m, tz) {
   const [word, cls] = WORD[m.result] || WORD.draw;
   return `<a href="#/match/${encodeURIComponent(m.id)}">
-    <span><b class="${cls}">${word}</b> <b>${m.score[0]}–${m.score[1]}</b><br><span class="muted small">vs ${esc(m.opp.arch)} · ${esc(time(m.t, tz))}${DATA && Object.keys(DATA.scope?.modes || {}).length > 1 ? ' · ' + modeName(m.mode) : ''}${m.replay ? ' · replay' : ''}${hasLabNote(m.t) ? ' · replay notes' : ''}</span></span>
+    <span><b class="${cls}">${word}</b> <b>${m.score[0]}–${m.score[1]}</b><br><span class="muted small">vs ${esc(m.opp.arch)} · ${esc(time(m.t, tz))}${DATA && Object.keys(DATA.scope?.modes || {}).length > 1 ? ' · ' + modeName(m.mode) : ''}${m.replay ? ' · replay' : ''}${hasLabNote(m.t) ? ' · replay notes' : ''}${(() => { const j = entry(m.t); return j.tags.length || j.note ? ' · noted' : ''; })()}</span></span>
     <span class="chev">›</span></a>`;
 }
 
@@ -113,6 +126,7 @@ function report(m, data) {
       <p class="muted small" style="margin-top:10px">Closest view of the tower fight the data allows: the final state only. Damage numbers are estimates.</p>`)}
     ${replayCard(m.replay, m)}
     ${notesCard(m)}
+    ${journalCard(m)}
     ${(() => { const n = getNote(keyFor('a', m.opp.arch)); return n ? card(`Your note: ${m.opp.arch} decks`, `<p style="white-space:pre-wrap;margin:0">${esc(n)}</p><a class="small" href="#/matchups" style="color:var(--accent)">Edit in Matchups</a>`) : ''; })()}
     ${card('Strength and elixir', `<p>${esc(gapTxt)}</p><p>${esc(leakTxt)}</p>`)}
     <button class="btn" id="share-btn" style="width:100%;margin:6px 0 14px">Share as picture</button>
