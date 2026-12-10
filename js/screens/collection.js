@@ -3,7 +3,7 @@ import { card, esc, pct, notEnough, spark, cardImg, plural } from '../ui.js';
 import { distBars, gapColor } from '../charts.js';
 
 const bar = (v, col = 'var(--accent)') => `<div class="bar"><i style="width:${Math.max(3, Math.min(100, Math.round(v * 100)))}%;background:${col}"></i></div>`;
-const rows = (items) => items.map((x) => `<div class="crow"><div class="top"><b>${esc(x.name)}</b><span class="small">${x.right}</span></div>${x.bar || ''}<div class="small muted">${x.note}</div></div>`).join('');
+const rows = (items) => items.map((x) => `<div class="crow"><div class="top"><b><a class="clink" href="#/card/${encodeURIComponent(x.name)}">${esc(x.name)}</a></b><span class="small">${x.right}</span></div>${x.bar || ''}<div class="small muted">${x.note}</div></div>`).join('');
 
 export function render({ data }) {
   const c = data.collection;

@@ -2,7 +2,9 @@ import { plural } from './ui.js';
 // Share a report as a picture. Drawn by hand on a canvas (text only, no card art), so it is
 // never blocked by cross-site image rules. It contains no names, no tokens, no data password.
 const W = 1080, H = 1350;
-const C = { bg: '#0b1117', card: '#141c25', line: '#243140', text: '#f2f6fa', muted: '#8d9bab', good: '#3ddc84', bad: '#ff6b6b', accent: '#4cc2ff' };
+const C = { bg: '#070b11', card: '#0f1720', line: '#1c2834', text: '#eef3f8', muted: '#8d9db0', good: '#34d399', bad: '#ff6b7a', accent: '#4cc2ff' };
+// Pick up the colour theme chosen in Settings so a shared picture matches the app.
+const syncTheme = () => { try { const cs = getComputedStyle(document.documentElement); for (const [k, v] of [['accent', '--accent'], ['bg', '--bg'], ['card', '--card'], ['line', '--line']]) { const x = cs.getPropertyValue(v).trim(); if (/^#[0-9a-f]{3,8}$/i.test(x)) C[k] = x; } } catch { /* not in a browser */ } };
 
 function wrap(ctx, text, maxW) {
   const out = []; let line = '';
@@ -32,6 +34,7 @@ function para(ctx, s, x, y, maxW, o = {}) {
 function footer(ctx) { text(ctx, 'Clash Royale analytics · my own games', W / 2, H - 40, { size: 24, color: C.muted, align: 'center' }); }
 
 export function drawMatch(m, tz, prettyDate, time) {
+  syncTheme();
   const { c, ctx } = canvas();
   const win = m.result === 'win', draw = m.result === 'draw';
   text(ctx, `${win ? 'Win' : draw ? 'Draw' : 'Loss'} ${m.score[0]}–${m.score[1]}`, 60, 130, { size: 96, weight: 800, color: win ? C.good : draw ? C.muted : C.bad });
@@ -59,6 +62,7 @@ export function drawMatch(m, tz, prettyDate, time) {
 }
 
 export function drawWeek(w, pct) {
+  syncTheme();
   const { c, ctx } = canvas();
   text(ctx, 'My week', 60, 120, { size: 80, weight: 800 });
   text(ctx, `${plural(w.games, 'game')} · ${w.daysPlayed} day${w.daysPlayed === 1 ? '' : 's'} · last 7 days`, 60, 175, { size: 30, color: C.muted });

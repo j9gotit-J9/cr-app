@@ -1,5 +1,5 @@
 // Matches list (grouped by day) and the per-match report.
-import { card, esc, pct, dayKey, prettyDate, notEnough, plural } from '../ui.js';
+import { card, esc, pct, dayKey, prettyDate, notEnough, plural , back } from '../ui.js';
 import { deckGrid } from '../deckview.js';
 import { drawMatch, shareCanvas } from '../share.js';
 import { getNote, keyFor } from '../notes.js';
@@ -7,9 +7,11 @@ import { replayCard } from '../replay.js';
 import { getNote as getLabNote, hasNote as hasLabNote } from '../lab/notes.js';
 import { mmss } from '../lab/moments.js';
 import { entry, setEntry, TAGS } from '../local.js';
+import { trophyDeltas } from './calendar.js';
 import { modeName } from '../ui.js';
 
 let DATA = null;
+let DELTA = {};
 const F = { res: 'all', arch: '' };   // list filters; kept while the app stays open
 export function bind() {
   { const id = decodeURIComponent(location.hash.split('/')[2] || ''); if (id) bindJournal(DATA?.matches?.find((x) => x.id === id)); }
@@ -70,39 +72,41 @@ function groupsHtml(data) {
   }
   const w = ms.filter((m) => m.result === 'win').length, l = ms.filter((m) => m.result === 'loss').length;
   return `<p class="muted small" style="margin:0 2px 10px">${plural(ms.length, 'game')} shown · ${w} wins, ${l} losses</p>` +
-    groups.map((g) => card(prettyDate(g.t, tz), `<div class="list">${g.items.map((m) => row(m, tz)).join('')}</div>`)).join('');
+    groups.map((g) => { const w2 = g.items.filter((m) => m.result === 'win').length, l2 = g.items.filter((m) => m.result === 'loss').length; return card(`${prettyDate(g.t, tz)} · ${w2}–${l2}`, `<div class="list">${g.items.map((m) => row(m, tz)).join('')}</div>`); }).join('');
 }
 
 function list(matches, data) {
   if (!matches.length) return `<h1>Matches</h1>${card('', notEnough('matches'))}`;
   const archs = [...new Set(matches.map((m) => m.opp.arch))].sort();
-  const chip = (r, label) => `<button type="button" class="ghost ${F.res === r ? 'on' : ''}" data-res="${r}" style="width:auto;min-height:40px;margin:0 6px 6px 0;padding:0 14px">${label}</button>`;
+  const chip = (r, label) => `<button type="button" class="${F.res === r ? 'on' : ''}" data-res="${r}">${label}</button>`;
+  DELTA = trophyDeltas(data.results?.curve || []);
   return `<h1>Matches</h1>
-    <p class="muted small" style="margin:-6px 2px 10px">${data.scope?.name ?? ''} games, newest first. Tap one for its report.</p>
-    <div id="mfilt" style="margin:0 2px 6px">${chip('all', 'All')}${chip('win', 'Wins')}${chip('loss', 'Losses')}${Object.keys(data.scope?.modes || {}).length > 1 ? Object.keys(data.scope.modes).map((k) => chip('mode:' + k, k)).join('') : ''}${matches.some((m) => m.replay) ? chip('replay', 'With replay') : ''}</div>
+    <p class="muted small">${esc(data.scope?.name ?? '')} games, newest first. Tap one for its report.</p>
+    <div id="mfilt" class="seg">${chip('all', 'All')}${chip('win', 'Wins')}${chip('loss', 'Losses')}${Object.keys(data.scope?.modes || {}).length > 1 ? Object.keys(data.scope.modes).map((k) => chip('mode:' + k, k)).join('') : ''}${matches.some((m) => m.replay) ? chip('replay', 'With replay') : ''}</div>
     <select id="march" class="sel" aria-label="Opponent deck type" style="margin:0 0 12px"><option value="">Any opponent deck type</option>${archs.map((a) => `<option value="${esc(a)}"${F.arch === a ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select>
     <div id="mlist">${groupsHtml(data)}</div>`;
 }
 
 function row(m, tz) {
-  const [word, cls] = WORD[m.result] || WORD.draw;
-  return `<a href="#/match/${encodeURIComponent(m.id)}">
-    <span><b class="${cls}">${word}</b> <b>${m.score[0]}–${m.score[1]}</b><br><span class="muted small">vs ${esc(m.opp.arch)} · ${esc(time(m.t, tz))}${DATA && Object.keys(DATA.scope?.modes || {}).length > 1 ? ' · ' + modeName(m.mode) : ''}${m.replay ? ' · replay' : ''}${hasLabNote(m.t) ? ' · replay notes' : ''}${(() => { const j = entry(m.t); return j.tags.length || j.note ? ' · noted' : ''; })()}</span></span>
-    <span class="chev">›</span></a>`;
+  const [word, cls] = WORD[m.result] || WORD.draw, d = DELTA[m.t], j = entry(m.t);
+  const tags = [DATA && Object.keys(DATA.scope?.modes || {}).length > 1 ? modeName(m.mode) : '', m.replay ? 'replay' : '', hasLabNote(m.t) ? 'replay notes' : '', j.tags.length || j.note ? 'noted' : ''].filter(Boolean);
+  return `<a href="#/match/${encodeURIComponent(m.id)}" class="mr ${cls}">
+    <span><b class="${cls}">${word}</b> <b>${m.score[0]}–${m.score[1]}</b><br><span class="muted small">vs ${esc(m.opp.arch)} · ${esc(time(m.t, tz))}${tags.length ? ' · ' + tags.join(' · ') : ''}</span></span>
+    <span class="mrr">${d !== undefined ? `<b class="small ${d > 0 ? 'good' : d < 0 ? 'bad' : 'muted'}">${d > 0 ? '+' : ''}${d}</b>` : ''}<span class="chev">›</span></span></a>`;
 }
 
 const avg = (cards) => { const x = cards.map((c) => c.l).filter((v) => typeof v === 'number'); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null; };
 
 function deck(title, d, icons) {
   const stats = [d.avg !== null ? `${d.avg} avg elixir` : null, d.cycle !== null ? `${d.cycle} cycle` : null].filter(Boolean).join(' · ');
-  return `<p style="margin:0 0 4px"><b>${esc(title)}</b> · ${esc(d.arch)}</p><p class="muted small" style="margin:0 0 6px">${esc(stats)}</p>${deckGrid(d.cards, icons)}`;
+  return `<p style="margin:0 0 4px"><b>${esc(title)}</b> · ${esc(d.arch)}</p><p class="muted small" style="margin:0 0 6px">${esc(stats)}</p>${deckGrid(d.cards, icons, { copy: true })}`;
 }
 
 // Bars show the towers still standing. The game lists only surviving princess towers.
 function towers(label, t, max, crowns) {
   const bar = (name, v) => `<div class="trow"><span class="small">${esc(name)}</span><div class="bar"><i style="width:${v && max ? Math.max(4, Math.round((v / max) * 100)) : 0}%"></i></div><span class="small muted">${v ?? '–'}</span></div>`;
   const standing = t.princess.filter((x) => typeof x === 'number' && x > 0).sort((a, b) => b - a);
-  const pname = (i) => (standing.length === 1 ? 'Princess' : i === 0 ? 'Princess (higher)' : 'Princess (lower)'); // the game does not say left or right
+  const pname = (i) => (standing.length === 1 ? 'Princess' : i === 0 ? 'Princess 1' : 'Princess 2'); // the game does not say left or right
   return `<p style="margin:10px 0 4px"><b>${esc(label)}</b> <span class="muted small">· ${crowns} of 3 towers destroyed</span></p>
     ${bar('King', t.king)}${standing.map((v, i) => bar(pname(i), v)).join('')}${standing.length === 0 ? '<p class="muted small" style="margin:2px 0">No princess towers left.</p>' : ''}`;
 }
@@ -115,7 +119,7 @@ function report(m, data) {
     ? `Cards average ${mineGap.toFixed(1)} levels below max for you, ${theirGap.toFixed(1)} for them.` : 'Card levels not available.';
   const leakTxt = m.leak.me !== null || m.leak.opp !== null ? `Elixir leaked: you ${m.leak.me ?? '–'}, them ${m.leak.opp ?? '–'}.` : 'Elixir leaked not reported.';
   return `
-    <p class="small" style="margin:0 2px 4px"><a href="#/matches" style="color:var(--accent)">‹ Matches</a></p>
+    ${back('#/matches', 'Matches')}
     <h1><span class="${cls}">${word}</span> ${m.score[0]}–${m.score[1]}</h1>
     <p class="muted small" style="margin:-6px 2px 12px">${esc(prettyDate(m.t, tz))}, ${esc(time(m.t, tz))} · ${esc(modeName(m.mode))} · game ${m.game} of session</p>
     ${card('What the data shows', `<ul class="why">${m.why.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>

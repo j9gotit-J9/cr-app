@@ -23,7 +23,8 @@ function health(data, source, s) {
 let OPEN = true;
 const acc = (title, body) => `<details class="card" ${OPEN ? 'open' : ''}><summary><h2 style="margin:0">${esc(title)}</h2></summary><div style="margin-top:8px">${body}</div></details>`;
 const THEMES = [['blue', 'Arena Blue', '#4cc2ff'], ['gold', 'Royal Gold', '#ffc247'], ['violet', 'Poison Violet', '#b794ff'], ['mint', 'Elixir Mint', '#5eead4']];
-const lookCard = () => { let cur = 'blue'; try { cur = localStorage.getItem('cr-theme') || 'blue'; } catch { /* ignore */ } return card('Look', `<p class="small muted">Pick the accent colour. It changes buttons, charts and highlights.</p><div class="swatches" id="themes">${THEMES.map(([k, n, c]) => `<button type="button" class="swatch ${cur === k ? 'on' : ''}" data-theme="${k}" style="background:${c}" aria-label="${n}"></button>`).join('')}</div>`); };
+const lookCard = () => { let cur = 'blue', bg = 'navy'; try { cur = localStorage.getItem('cr-theme') || 'blue'; bg = localStorage.getItem('cr-bg') || 'navy'; } catch { /* ignore */ } return card('Look', `<p class="small muted">Pick the accent colour. It changes buttons, charts and highlights.</p><div class="swatches" id="themes">${THEMES.map(([k, n, c]) => `<button type="button" class="swatch ${cur === k ? 'on' : ''}" data-theme="${k}" style="background:${c}" aria-label="${n}"></button>`).join('')}</div>
+  <label>Background</label><div class="seg" id="bgs">${[['navy', 'Night navy'], ['black', 'True black (OLED)']].map(([k, n]) => `<button type="button" class="${(bg === k) ? 'on' : ''}" data-bg="${k}">${n}</button>`).join('')}</div><p class="muted small" style="margin:-6px 0 0">True black saves a little battery on iPhone OLED screens.</p>`); };
 const backupCard = () => card('Backup of notes and goals', `<p class="small muted">Your journal, goals and replay notes live only on this phone. Download a backup now and then; load it on a new phone or after clearing the app.</p><button type="button" class="ghost" id="bk-save">Download backup</button><label for="bk-file">Restore from a backup file</label><input id="bk-file" type="file" accept=".json,application/json"><p class="small" id="bk-msg" style="margin-top:8px"></p>`);
 
 export function render({ data, source, note, error }) {
@@ -89,6 +90,12 @@ export function bind({ onSave, onSample }) {
     const b = e.target.closest('[data-theme]'); if (!b) return;
     document.documentElement.dataset.theme = b.dataset.theme; try { localStorage.setItem('cr-theme', b.dataset.theme); } catch { /* ignore */ }
     document.querySelectorAll('#themes .swatch').forEach((x) => x.classList.toggle('on', x === b));
+  });
+  document.getElementById('bgs')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-bg]'); if (!b) return;
+    if (b.dataset.bg === 'navy') delete document.documentElement.dataset.bg; else document.documentElement.dataset.bg = b.dataset.bg;
+    try { localStorage.setItem('cr-bg', b.dataset.bg); } catch { /* ignore */ }
+    document.querySelectorAll('#bgs button').forEach((x) => x.classList.toggle('on', x === b));
   });
   document.getElementById('bk-save')?.addEventListener('click', () => downloadText('cr-notes-backup.json', backup(), 'application/json'));
   document.getElementById('bk-file')?.addEventListener('change', async (e) => {

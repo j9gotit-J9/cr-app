@@ -1,5 +1,5 @@
 // Matchups: counter ladder, deck-type table, heatmap of my deck type vs theirs, evo/hero, card search.
-import { card, esc, pct, range, record, rangeBar, heat, notEnough, cardImg, plural } from '../ui.js';
+import { card, esc, pct, range, record, rangeBar, heat, notEnough, cardImg, plural, subnav, MATCHUP_TABS, cardLink } from '../ui.js';
 import { allNotes, getNote, setNote, keyFor, labelFor } from '../notes.js';
 
 let TARGETS = [];
@@ -8,9 +8,9 @@ const savedList = () => { const n = allNotes(); const ks = Object.keys(n); retur
 let all = {};
 let ICONS = {};
 
-function crow(name, t, label) {
+function crow(name, t, label, isCard = true) {
   const cls = label === 'hard counter' ? 'bad' : label === 'early warning' || label === 'leaning against me' ? 'warn' : '';
-  return `<div class="crow"><div class="top"><b class="nm">${cardImg(name, ICONS)}${esc(name)}</b><span class="small">${record(t)} · ${pct(t.wr)} <span class="muted">(${plural(t.n, 'game')})</span></span></div>${rangeBar(t)}<div class="small ${cls}">${label ? esc(label) + ' · ' : ''}<span class="muted">range ${range(t)}</span></div></div>`;
+  return `<div class="crow"><div class="top"><b class="nm">${isCard ? cardLink(name, `${cardImg(name, ICONS)}${esc(name)}`) : esc(name)}</b><span class="small">${record(t)} · ${pct(t.wr)} <span class="muted">(${plural(t.n, 'game')})</span></span></div>${rangeBar(t)}<div class="small ${cls}">${label ? esc(label) + ' · ' : ''}<span class="muted">range ${range(t)}</span></div></div>`;
 }
 
 function searchRows(q) {
@@ -18,7 +18,7 @@ function searchRows(q) {
   return rows.length ? rows.map(([n, t]) => crow(n, t, t.n < 8 ? 'not enough data yet' : '')).join('') : '<p class="muted small">No card matches.</p>';
 }
 
-function heatmap(matrix, byOpp) {
+export function heatmap(matrix, byOpp) {
   const cols = Object.entries(byOpp).sort((a, b) => b[1].n - a[1].n).slice(0, 6).map(([k]) => k);
   const rowsMap = {};
   for (const [k, t] of Object.entries(matrix)) { const [me, opp] = k.split('|'); (rowsMap[me] ||= { n: 0, cells: {} }); rowsMap[me].n += t.n; rowsMap[me].cells[opp] = t; }
@@ -41,15 +41,13 @@ export function render({ data }) {
   const arch = Object.entries(m.byOppArchetype).filter(([, t]) => t.n >= 3).sort((a, b) => b[1].n - a[1].n);
   const evo = Object.entries(m.anyEvo);
   TARGETS = [...arch.map(([n]) => keyFor('a', n)), ...Object.entries(all).filter(([, t]) => t.n >= 5).sort((a, b) => b[1].n - a[1].n).slice(0, 25).map(([n]) => keyFor('c', n))];
-  return `<h1>Matchups</h1>
-    <p class="muted small" style="margin:-6px 2px 10px">${m.sample} ${esc(data.scope?.name ?? '')} games. Bars show the plausible range; the dot is what you actually got.</p>
+  return `<h1>Matchups</h1>${subnav(MATCHUP_TABS, 'matchups')}
+    <p class="muted small">Which opponent cards beat you, from ${m.sample} ${esc(data.scope?.name ?? '')} games. Bars show the plausible range; the dot is what you actually got.</p>
     ${card('Worst matchups by card', worst.length
       ? `<p class="insight">${flagged.length ? `Cards are ranked by how clearly bad they are for you, not by raw win rate. Needs ${m.minRankGames}+ games.` : 'Nothing is clearly a problem yet. These are just your three lowest.'}</p>${worst.map((r) => crow(r.name, r, r.label)).join('')}<p class="muted small">${esc(m.note)}</p>`
       : notEnough('a ranked list of cards (each card needs ' + m.minRankGames + '+ games)'))}
     ${card('Cards you beat', best.length ? best.map(([n, t]) => crow(n, t, '')).join('') : notEnough('best matchups'))}
-    ${card('Against deck types', arch.length ? arch.map(([n, t]) => crow(n, t, t.n < 8 ? 'not enough data yet' : '')).join('') + '<p class="muted small">Deck types are rule-based approximations.</p>' : notEnough('deck types'))}
-    ${card('Deck type heatmap', heatmap(m.archetypeMatrix, m.byOppArchetype))}
-    ${card('Evo and Hero opponents', evo.map(([n, t]) => crow(n, t, t.n < 8 ? 'not enough data yet' : '')).join('') + (m.evoCounters.length ? `<h2 style="margin-top:12px">Specific forms</h2>${m.evoCounters.slice(0, 5).map((r) => crow(r.name, r, r.label)).join('')}` : ''))}
+    ${card('Evo and Hero opponents', evo.map(([n, t]) => crow(n, t, t.n < 8 ? 'not enough data yet' : '', false)).join('') + (m.evoCounters.length ? `<h2 style="margin-top:12px">Specific forms</h2>${m.evoCounters.slice(0, 5).map((r) => crow(r.name, r, r.label, false)).join('')}` : ''))}
     ${card('My notes', `<p class="insight">Write what works against a deck type or card. Notes stay on this phone only.</p><select id="note-target" class="sel"><option value="">Choose a deck type or card…</option>${TARGETS.map((k) => `<option value="${esc(k)}">${esc(labelFor(k))}</option>`).join('')}</select><textarea id="note-text" class="sel" rows="3" maxlength="600" placeholder="e.g. Save the Log for Goblin Barrel" style="display:none"></textarea><p id="note-state" class="muted small"></p><div id="note-list">${savedList()}</div>`)}
     ${card('Look up a card', `<input id="q" class="search" type="text" placeholder="Type a card name" autocapitalize="off" autocorrect="off"><div id="qres">${searchRows('')}</div>`)}`;
 }
