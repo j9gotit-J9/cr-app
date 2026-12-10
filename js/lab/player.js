@@ -26,10 +26,15 @@ export function commentary(video, overlay, moments, { from = 0, onEnd = () => {}
     if (dead) return;
     const t = video.currentTime;
     if (!holding) {
+      // only the moment that ends first narrates, so two overlapping moments never talk over each other
+      const lead = ms.filter((s) => !s.done && t >= approach(s.m) - 6).sort((a, b) => a.m.end - b.m.end)[0];
+      if (lead) {
+        const pre = lead.m.captions.slice(0, -1); let last = -1;
+        pre.forEach((c, i) => { if (t >= c.at && t < lead.m.end) last = i; });
+        if (last >= 0 && !lead.said.has(last)) { for (let i = 0; i <= last; i++) lead.said.add(i); show(pre[last].text, false); }
+      }
       for (const s of ms) {
         const m = s.m; if (s.done) continue;
-        // words that appear while approaching (everything except the last caption, which is the stop)
-        m.captions.slice(0, -1).forEach((c, i) => { if (t >= c.at && t < m.end && !s.said.has(i)) { s.said.add(i); show(c.text, false); } });
         if (t >= m.end) {                                   // arrived: stop on the moment
           s.done = true; holding = s; video.pause(); video.playbackRate = SLOW;
           show(m.captions[m.captions.length - 1].text, true); return;
