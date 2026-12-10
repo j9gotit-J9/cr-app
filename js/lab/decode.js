@@ -35,6 +35,9 @@ export function decodePlays(deck, plays, { beam = 600, offByOne = 0.04, other = 
   return plays.map((_, i) => {
     const best = states[0].path[i];
     const agree = states.reduce((a, s, j) => a + (s.path[i] === best ? wts[j] : 0), 0) / tot;
-    return { card: best, sure: Math.round(agree * 100) / 100, kind: best ? 'card' : 'other' };
+    // two cards with the same cost can always be swapped without breaking the cycle, so the cycle alone can never
+    // tell them apart: never report more than a coin flip for those (the card art in the video can settle it)
+    const twin = best && deck.some((c) => c.name !== best && c.cost === cost[best]);
+    return { card: best, sure: Math.round((twin ? Math.min(agree, 0.5) : agree) * 100) / 100, kind: best ? 'card' : 'other' };
   });
 }

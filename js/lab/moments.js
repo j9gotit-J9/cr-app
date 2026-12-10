@@ -13,8 +13,8 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 function attackMoment(st, a) {
-  const mine = a.side === 'me', L = st.label;
-  const cards = a.cards.length ? list(a.cards.map(L)) : 'troops already on the board';
+  const mine = a.side === 'me', L = st.short;
+  const cards = a.cards.length ? list(a.cards.map(L)) : 'troops already on the board', tcards = cards.replace(/^a /, '');
   const ans = a.answer.length ? list(a.answer.map(L)) : null;
   const towerTxt = a.per.map((p) => `${TOWER_NAMES[p.k]} ${p.down ? `falls (${n(p.from)} → 0)` : `loses ${n(p.lost)} HP (${n(p.from)} → ${n(p.to)})`}`);
   const defElx = a.foeElixir, attElx = a.ownElixir, secs = a.secs < 3 ? 'within a few seconds' : `in ${a.secs}s`;
@@ -35,7 +35,7 @@ function attackMoment(st, a) {
   return {
     kind: down ? 'down' : 'hit', side: a.foe, lesson: key, lost: a.lost, tone: mine ? 'good' : 'bad', score: a.lost / 400 + (down ? 6 : 0),
     start: Math.max(0, a.t0 - 4), hit: a.t0, end: a.end + 1,
-    title: !a.cards.length ? `${mine ? 'Their' : 'Your'} towers lost ${n(a.lost)} HP${down ? ' and a tower fell' : ''}` : `${mine ? 'Your' : 'Their'} ${cards} ${down ? `took down ${list(a.per.filter((p) => p.down).map((p) => TOWER_NAMES[p.k]))}` : `hit ${list(a.per.map((p) => TOWER_NAMES[p.k]))} for ${n(a.lost)}`}`,
+    title: !a.cards.length ? `${mine ? 'Their' : 'Your'} towers lost ${n(a.lost)} HP${down ? ' and a tower fell' : ''}` : `${mine ? 'Your' : 'Their'} ${tcards} ${down ? `took down ${list(a.per.filter((p) => p.down).map((p) => TOWER_NAMES[p.k]))}` : `hit ${list(a.per.map((p) => TOWER_NAMES[p.k]))} for ${n(a.lost)}`}`,
     captions: [
       { at: Math.max(0, a.t0 - 2.5), text: `${a.clock} · ${mine ? `You have ${attElx ?? '?'} elixir, they have ${defElx ?? '?'}` : `They have ${attElx ?? '?'} elixir, you have ${defElx ?? '?'}`}.${!mine && defElx !== null && defElx <= 3 ? ' You are low, so a push now is hard to stop.' : ''}`, hold: true },
       ...(a.cards.length ? [{ at: a.t0, text: `${mine ? 'You play' : 'They play'} ${cards} (${a.cost} elixir).` }] : []),
@@ -46,7 +46,7 @@ function attackMoment(st, a) {
 }
 
 function stoppedMoment(st, p, counter) {
-  const mine = p.side === 'me', L = st.label, cards = list(p.cards.map(L)) || L(p.win), ans = p.answer.length ? list(p.answer.map(L)) : null;
+  const mine = p.side === 'me', L = st.short, cards = list(p.cards.map(L)) || L(p.win), ans = p.answer.length ? list(p.answer.map(L)) : null;
   const trade = p.cost - p.answerCost;
   let lesson; const key = mine ? (p.foeElixir !== null && p.foeElixir >= 7 ? 'intofull' : 'stopped') : 'defended';
   if (mine) {
@@ -58,7 +58,7 @@ function stoppedMoment(st, p, counter) {
   return {
     kind: 'stopped', side: p.side, lesson: key, tone: mine ? 'bad' : 'good', score: 1.5 + Math.max(0, mine ? -trade : trade) / 2 + (p.cost >= 6 ? 1 : 0) + (counter ? 2 : 0),
     start: Math.max(0, p.t0 - 4), hit: p.t0, end: p.end,
-    title: mine ? `Your ${cards} push did no damage` : `You stopped their ${cards}${ans ? ` with ${p.answerCost} elixir` : ''}`,
+    title: mine ? `Your ${cards.replace(/^a /, '')} push did no damage` : `You stopped their ${cards.replace(/^a /, '')}${ans ? ` with ${p.answerCost} elixir` : ''}`,
     captions: [
       { at: Math.max(0, p.t0 - 2.5), text: `${p.clock} · ${mine ? `You have ${p.ownElixir ?? '?'} elixir, they have ${p.foeElixir ?? '?'}` : `They have ${p.ownElixir ?? '?'} elixir, you have ${p.foeElixir ?? '?'}`}.`, hold: true },
       { at: p.t0, text: `${mine ? 'You play' : 'They play'} ${cards} (${p.cost} elixir).` },
@@ -104,4 +104,24 @@ export function summary(st) {
     reaction: react.length ? react[react.length >> 1] : null,
     named: st.named, double: st.tl.double !== null,
   };
+}
+
+/** Per-card report for both sides: plays, pushes it was part of and the tower damage they did, enemy pushes it helped
+ *  answer, and how sure the card's name is (and how it was worked out). */
+export function cardReport(st) {
+  const out = {};
+  for (const side of ['me', 'opp']) {
+    const rows = new Map();
+    const key = (p) => p.card || st.label(p);   // uncertain plays share one honest "A or B" row
+    for (const p of st.sides[side].plays) {
+      if (p.other) continue;
+      const k = key(p), r = rows.get(k) || { name: k, unsure: !p.card, cost: p.cost, plays: 0, pushes: 0, dmg: 0, downs: 0, answered: 0, stoppedClean: 0, sure: [], by: {} };
+      r.plays++; r.sure.push(p.card ? p.sure : 0); r.by[p.by || 'cycle'] = (r.by[p.by || 'cycle'] || 0) + 1;
+      for (const a of st.attacks) { if (a.side === side && a.cards.includes(p)) { r.pushes++; r.dmg += a.lost / Math.max(1, a.cards.length); r.downs += a.down.length ? 1 : 0; } if (a.foe === side && a.answer.includes(p)) r.answered++; }
+      for (const x of st.stopped) if (x.foe === side && x.answer.includes(p)) { r.answered++; r.stoppedClean++; }
+      rows.set(k, r);
+    }
+    out[side] = [...rows.values()].map((r) => ({ ...r, dmg: Math.round(r.dmg), sure: r.sure.reduce((a, b) => a + b, 0) / r.sure.length, by: Object.entries(r.by).sort((a, b) => b[1] - a[1])[0][0] })).sort((a, b) => b.plays - a.plays || b.dmg - a.dmg);
+  }
+  return out;
 }

@@ -4,7 +4,7 @@
 import { card, esc, plural, info } from '../ui.js';
 import { saveNote, deleteNote, guessMatch, allNotes } from '../lab/notes.js';
 
-let ctx = { matches: [], tz: 'America/New_York', icons: {} };
+let ctx = { matches: [], tz: 'America/New_York', icons: {}, data: null };
 let S = { an: null, url: '', fileTime: 0, matchT: null, story: null, moments: [], rows: [], sum: null, busy: false, guide: null };
 const when = (iso) => new Intl.DateTimeFormat('en-US', { timeZone: ctx.tz, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 const idOf = (t) => encodeURIComponent((ctx.matches.find((m) => m.t === t) || {}).id ?? '');
@@ -20,12 +20,31 @@ function decksFor(m) {
 async function compute() {
   const { buildStory } = await import('../lab/story.js'), M = await import('../lab/moments.js');
   const m = ctx.matches.find((x) => x.t === S.matchT);
-  S.story = buildStory(S.an, decksFor(m));
-  S.moments = M.findMoments(S.story); S.rows = M.playByPlay(S.story); S.sum = M.summary(S.story);
+  const decks = decksFor(m), names = [...(decks?.me || []), ...(decks?.opp || [])].map((c) => c.name);
+  const { printsFor } = await import('../lab/prints.js');
+  const P = names.length ? await printsFor(names, ctx.data) : { prints: {}, source: {} };
+  S.printSrc = P.source;
+  S.story = buildStory(S.an, decks, P.prints);
+  S.moments = M.findMoments(S.story); S.rows = M.playByPlay(S.story); S.sum = M.summary(S.story); S.cards = M.cardReport(S.story);
   if (S.matchT) saveNote(S.matchT, S.moments, S.an.duration, S.sum);
 }
 
 const towerLine = (ts) => ts.length ? ts.sort((a, b) => a.k.localeCompare(b.k)).map((t) => `<span class="pill ${t.down ? 'bad' : t.end < t.max ? 'warn' : ''}">${t.k.endsWith('left') ? 'L' : 'R'} ${t.down ? 'down' : t.end.toLocaleString('en-US')}</span>`).join(' ') : '<span class="muted small">not read</span>';
+
+const BY = { art: 'card art', cost: 'only card at that cost', cycle: 'card cycle', tie: 'same cost as another card' };
+function cardsCard() {
+  if (!S.cards) return '';
+  const st = S.story, allPlays = [...st.sides.me.plays, ...st.sides.opp.plays].filter((p) => !p.other);
+  const named = allPlays.filter((p) => p.card).length, art = allPlays.filter((p) => p.by === 'art').length;
+  const noArt = Object.values(S.printSrc || {}).filter((x) => x === 'none').length;
+  const row = (r) => `<div class="crd"><div class="crd-h"><b>${esc(r.name)}</b><span class="co">${r.cost}</span><span class="muted small">${r.plays}×</span>${r.unsure ? '<span class="idm bad">not sure</span>' : `<span class="idm ${r.sure >= 0.85 ? 'good' : r.sure >= 0.6 ? 'warn' : 'bad'}" title="How sure the name is">${Math.round(r.sure * 100)}%</span>`}</div>
+    <div class="muted small">${[r.pushes ? `in ${`${r.pushes} ${r.pushes === 1 ? 'push' : 'pushes'}`} that did ~${r.dmg.toLocaleString('en-US')} tower damage${r.downs ? ` (${r.downs} took a tower)` : ''}` : '', r.answered ? `helped answer ${`${r.answered} ${r.answered === 1 ? 'push' : 'pushes'}`}${r.stoppedClean ? ` (${r.stoppedClean} fully stopped)` : ''}` : ''].filter(Boolean).join(' · ') || 'no tower damage or answers linked to it'} ${r.unsure ? '' : ` · named by ${esc(BY[r.by] || r.by)}`}</div></div>`;
+  return `<details class="card" open><summary><h2 style="margin:0">Cards in this match</h2></summary>
+    <p class="muted small">${named} of ${allPlays.length} plays named for certain${art ? ` (${art} from the card art in the video)` : ''}. The % is how sure the name is.${noArt ? ` ${noArt} cards have no art reference yet (tap Update now on Home, then analyse again) so cards that cost the same can only show as "A or B".` : ''}</p>
+    <div class="group" style="margin-top:10px">You</div>${S.cards.me.map(row).join('')}
+    <div class="group" style="margin-top:14px">Them</div>${S.cards.opp.map(row).join('')}
+    <p class="muted small" style="margin-top:10px">Tower damage is shared equally between the cards of a push: the video shows tower HP, not which troop hit.</p></details>`;
+}
 
 function results() {
   const s = S.sum, st = S.story;
@@ -41,6 +60,7 @@ function results() {
       <div class="kv"><span>Elixir wasted at 10</span><span class="${s.me.wasted > s.opp.wasted + 1 ? 'bad' : ''}">you ${s.me.wasted} · them ${s.opp.wasted}</span></div>
       ${s.reaction !== null ? `<div class="kv"><span>Time to answer their pushes</span><span>${s.reaction.toFixed(1)}s (typical)</span></div>` : ''}
       <button type="button" id="lab-all">Play the match with commentary</button></section>
+    ${cardsCard()}
     ${card('Key moments', S.moments.length ? S.moments.map(mrow).join('') : '<p class="muted" style="margin:0">Nothing stood out: no big tower damage, stopped pushes or wasted elixir.</p>')}
     <details class="card"><summary><h2 style="margin:0">Play by play (${S.rows.length})</h2></summary><p class="muted small">Every play the video showed, in order. Tap one to watch it. <i>?</i> = the card could be another with the same cost.</p><div id="lab-pbp">${S.rows.map(prow).join('')}</div></details>
     ${info('Elixir is read from both bars about 5 times a second; a play is a drop in the bar, and its exact cost is recovered by allowing for the +1 that elixir gains on a fixed beat. Card names come from the match\'s two decks and the card cycle (the same card cannot come back within 5 plays). Tower HP is read from the numbers above each tower, and HP can only go down, so stray misreads are ignored. A push is the attacker\'s cards before tower damage; a stopped push is a win-condition card that led to no damage. Clock times come from the double-elixir minute.', 'How the lab reads the video')}`;
@@ -68,9 +88,10 @@ function trends() {
 }
 
 export function render({ data } = {}) {
-  ctx = { matches: (data?.matches || []).slice(0, 40), tz: data?.tz || ctx.tz, icons: data?.icons || {} };
+  ctx = { matches: (data?.matches || []).slice(0, 40), tz: data?.tz || ctx.tz, icons: data?.icons || {}, data };
   return `<h1>Replay lab</h1><p class="muted small">Pick a screen recording of one of your matches (phone upright, in-game replay). It is analysed on this phone and never uploaded.</p>
     ${card('', `<input id="lab-file" type="file" accept="video/*"><div id="lab-prog" class="muted small" style="margin-top:8px"></div>
+      <div id="lab-quiz" hidden style="margin-top:14px"></div>
       <div id="lab-stage" ${S.an ? '' : 'hidden'} style="margin-top:12px"><div style="position:relative"><video id="lab-video" playsinline muted controls ${S.url ? `src="${S.url}"` : ''}></video><div id="lab-over" hidden></div></div></div>`)}
     <div id="lab-out">${S.an && S.story ? results() : ''}</div>${trends()}`;
 }
@@ -83,6 +104,7 @@ export function bind() {
   file.addEventListener('change', async () => {
     const f = file.files[0]; if (!f || S.busy) return;
     S.guide?.stop(); S.guide = null; S.busy = true; outBox.innerHTML = ''; stage.hidden = false; video.controls = false;
+    const quiz = document.getElementById('lab-quiz'); quiz.hidden = false; quiz.innerHTML = ''; import('../trivia.js').then((T) => { if (S.busy) { quiz.innerHTML = '<p class="muted small" style="margin:0 0 8px">Trivia while you wait</p><div id="lab-quiz-in"></div>'; T.mountTrivia(document.getElementById('lab-quiz-in'), ctx.data); } });
     prog.textContent = 'Opening video…';
     try {
       const A = await import('../lab/analyzer.js');
@@ -97,7 +119,7 @@ export function bind() {
       prog.textContent = `Done in ${Math.round((Date.now() - t0) / 1000)}s. ${g.close ? 'Matched to your game by the recording time.' : 'Check the match below is the right one.'}`;
       redraw();
     } catch (e) { prog.textContent = `Could not read that video: ${e.message}`; }
-    finally { S.busy = false; video.controls = true; video.currentTime = 0; }
+    finally { S.busy = false; video.controls = true; video.currentTime = 0; const qz = document.getElementById('lab-quiz'); if (qz) { qz.hidden = true; qz.innerHTML = ''; } }
   });
   outBox.addEventListener('change', async (e) => {
     if (e.target.id !== 'lab-match') return;

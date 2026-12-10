@@ -4,6 +4,7 @@
 import { detectPlays, splitCombined, timeline, levels, ticksOf, clockText } from './plays.js';
 import { decodePlays } from './decode.js';
 import { classifyDeck } from '../archetype.js';
+import { nextChanges, identify, nameGroups } from './hands.js';
 
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 export const CHAMPIONS = new Set(['archerqueen', 'goldenknight', 'skeletonking', 'mightyminer', 'monk', 'littleprince', 'goblinstein', 'bossbandit']);
@@ -43,7 +44,7 @@ const lostIn = (hp, side, a, b) => Object.entries(hp).filter(([k, v]) => v && k.
 const downIn = (hp, side, a, b) => Object.entries(hp).filter(([k, v]) => v && k.startsWith(side)).flatMap(([k, v]) => v.drops.filter((d) => d.destroyed && d.t >= a && d.t <= b).map(() => k));
 const towerHit = (hp, side, a, b) => { let best = null; for (const [k, v] of Object.entries(hp)) if (v && k.startsWith(side)) { const l = v.drops.filter((d) => d.t >= a && d.t <= b).reduce((x, d) => x + d.from - d.to, 0); if (l && (!best || l > best.l)) best = { k, l, from: v.drops.find((d) => d.t >= a && d.t <= b).from, to: [...v.drops.filter((d) => d.t >= a && d.t <= b)].pop().to }; } return best; };
 
-export function buildStory(an, decks = null) {
+export function buildStory(an, decks = null, prints = {}) {
   const tl = timeline(an.me, an.opp, an.t);
   const lv = { me: levels(an.me, an.t), opp: levels(an.opp, an.t) };
   const sides = {};
@@ -54,15 +55,31 @@ export function buildStory(an, decks = null) {
     const champs = deck ? deck.some((c) => CHAMPIONS.has(norm(c.name))) : false;
     const named = deck ? decodePlays(deck, plays, { abilities: champs ? [1, 2, 3] : [] }) : plays.map(() => ({ card: null, sure: 0, kind: 'card' }));
     const alts = (cost) => (deck ? deck.filter((c) => c.cost === cost).map((c) => c.name) : []);
-    plays = plays.map((p, i) => ({ ...p, side, card: named[i].sure >= 0.75 ? named[i].card : null, guess: named[i].card, sure: named[i].sure, other: named[i].kind === 'other', alts: alts(p.cost) }));
+    plays = plays.map((p, i) => ({ ...p, side, card: named[i].sure >= 0.75 ? named[i].card : null, guess: named[i].card, sure: named[i].sure, other: named[i].kind === 'other', alts: alts(p.cost), by: 'cycle' }));
+    // what the video showed: the card art that comes round in "Next" three plays later
+    let groups = null;
+    if (an.hands?.[side]?.length) {
+      const id = identify(plays, nextChanges(an.hands, side, tl.start - 1).filter((c) => c.t <= tl.end + 1));
+      groups = id.groups;
+      const names = deck ? nameGroups(id.plays, id.groups, deck, prints) : {};
+      plays = id.plays.map((p) => {
+        const n = p.group !== null ? names[p.group] : null;
+        if (n?.name) return { ...p, card: n.name, guess: n.name, sure: Math.round(Math.min(n.sure, 0.5 + p.look / 2) * 100) / 100, other: false, by: n.by };
+        if (n && n.by === 'tie' && p.guess && !n.alts.includes(p.guess)) return { ...p, card: null, guess: null, sure: 0, by: 'tie' };
+        return p;
+      });
+    }
+    // a cost that only one card in the deck has can only be that card
+    if (deck) plays = plays.map((p) => { if (p.card || p.other) return p; const only = deck.filter((c) => c.cost === p.cost); return only.length === 1 ? { ...p, card: only[0].name, guess: only[0].name, sure: Math.max(p.sure, 0.9), by: 'cost' } : p; });
     const win = deck ? new Set(classifyDeck(deck.map((c) => ({ name: c.name, elixir: c.cost }))).winCons) : new Set();
     // elixir wasted at the cap: time spent at 10 divided by the beat
     const tk = ticksOf(lv[side]), P = tk.length > 3 ? median(tk.slice(1).map((x, j) => x - tk[j]).filter((g) => g < 3.2)) : 2.8;
     const leaks = lv[side].filter((s) => s.v === 10 && s.a >= tl.start && s.a <= tl.end).map((s) => ({ t: s.a, secs: s.b - s.a, wasted: Math.floor((s.b - s.a) / (s.a > (tl.double ?? Infinity) ? P / 2 : P)) })).filter((x) => x.wasted >= 1);
-    sides[side] = { deck, plays, win, leaks, wasted: leaks.reduce((a, x) => a + x.wasted, 0) };
+    sides[side] = { deck, plays, groups, win, leaks, wasted: leaks.reduce((a, x) => a + x.wasted, 0) };
   }
   const hp = Object.fromEntries(Object.entries(an.hp || {}).map(([k, r]) => [k, cleanHp(r, tl.end)]));
-  const label = (p) => (p.card || (p.guess && p.sure >= 0.5 ? p.guess : null) || (p.alts.length === 2 ? `${p.alts[0]} or ${p.alts[1]}` : p.alts.length === 1 ? p.alts[0] : `a ${p.cost}-elixir card`));
+  const label = (p) => (p.card || (p.alts.length >= 2 && p.alts.length <= 3 ? p.alts.join(' or ') : p.alts.length === 1 ? p.alts[0] : `a ${p.cost}-elixir card`));
+  const short = (p) => (p.card || (p.alts.length === 2 ? p.alts.join(' or ') : `a ${p.cost}-elixir card`));
   const isWin = (p) => p.guess && sides[p.side].win.has(norm(p.guess)) && p.sure >= 0.5;
 
   const clock = (t) => clockText(tl.clockAt(t));
@@ -113,6 +130,6 @@ export function buildStory(an, decks = null) {
         reaction: answer.length ? Math.max(0, answer[0].t - w.t) : null, foeElixir: elixirAt(lv[foe], w.t - 0.3), ownElixir: elixirAt(lv[side], w.t - 0.3), clock: clock(w.t) });
     }
   }
-  return { tl, lv, sides, hp, attacks, stopped, bursts, label, clock, named: !!(sides.me.deck || sides.opp.deck) };
+  return { tl, lv, sides, hp, attacks, stopped, bursts, label, short, clock, named: !!(sides.me.deck || sides.opp.deck) };
 }
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 2.8; };
