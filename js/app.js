@@ -61,6 +61,7 @@ async function update({ manual }) {
   const r = await requestUpdate({ onStatus: say });
   updating = false;
   if (r.ok) { say('Updated.'); await reload(); setTimeout(() => say(''), 2500); return; }
+  reload().catch(() => {});   // another update may have saved new games even if this one did not
   if (r.reason === 'permission') say(manual ? 'Can\'t start an update: your token needs "Actions: Read and write". Steps are in Settings.' : '', 'err');
   else say(manual ? (r.detail || 'Update failed.') : '', 'err');
   if (manual) setTimeout(() => say(''), 7000); else say('');
@@ -130,7 +131,7 @@ document.getElementById('tabs')?.addEventListener('click', (e) => { const a = e.
 })();
 app.addEventListener('click', async (e) => { if (e.target.closest('#retry')) { app.innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'; await reload(); } });
 // App version: bumped with every release (version.json on the site says what is live).
-export const APP_VERSION = '2026-12-10c';
+export const APP_VERSION = '2026-12-10d';
 let SWREG = null;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then((r) => { SWREG = r; }).catch(() => {});
 // When you come back to the app, check whether a newer version is live and offer a one-tap reload.
