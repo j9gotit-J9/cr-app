@@ -17,30 +17,45 @@ function decksFor(m) {
   return d.me.length === 8 && d.me.every((c) => typeof c.cost === 'number') ? d : { me: d.me.every((c) => typeof c.cost === 'number') ? d.me : [], opp: d.opp.every((c) => typeof c.cost === 'number') ? d.opp : [] };
 }
 
+// Official card pictures for naming cards (made by the data update; public game art, no player data). Fetched from
+// your data repo when signed in (always the newest cards), else the copy that ships with the app. Kept for a day.
+const ART_KEY = 'cr-cardart-v2';
+async function loadArt() {
+  let cached = null; try { cached = JSON.parse(localStorage.getItem(ART_KEY)); } catch { /* none */ }
+  if (cached?.d && Date.now() - cached.t < 86400000) return cached.d;
+  const { loadSettings } = await import('../data.js'), s = loadSettings();
+  const tries = [];
+  if (s.repo && s.token) tries.push(() => fetch(`https://api.github.com/repos/${s.repo}/contents/data/cardart.json?_=${Date.now()}`, { cache: 'no-store', headers: { Authorization: `Bearer ${s.token}`, Accept: 'application/vnd.github.raw+json' } }));
+  tries.push(() => fetch('cardart.json', { cache: 'no-cache' }));
+  for (const go of tries) {
+    try { const r = await go(); if (!r.ok) continue; const d = await r.json(); if (d && Object.keys(d).length > 50) { try { localStorage.setItem(ART_KEY, JSON.stringify({ t: Date.now(), d })); } catch { /* storage full */ } return d; } } catch { /* next */ }
+  }
+  return cached?.d || null;
+}
+
 async function compute() {
   const { buildStory } = await import('../lab/story.js'), M = await import('../lab/moments.js');
   const m = ctx.matches.find((x) => x.t === S.matchT);
-  const decks = decksFor(m), names = [...(decks?.me || []), ...(decks?.opp || [])].map((c) => c.name);
-  const { printsFor } = await import('../lab/prints.js');
-  const P = names.length ? await printsFor(names, ctx.data) : { prints: {}, source: {} };
-  S.printSrc = P.source;
-  S.story = buildStory(S.an, decks, P.prints);
+  const decks = decksFor(m);
+  S.art = await loadArt();
+  S.story = buildStory(S.an, decks, {}, S.art);
   S.moments = M.findMoments(S.story); S.rows = M.playByPlay(S.story); S.sum = M.summary(S.story); S.cards = M.cardReport(S.story);
   if (S.matchT) saveNote(S.matchT, S.moments, S.an.duration, S.sum);
 }
 
 const towerLine = (ts) => ts.length ? ts.sort((a, b) => a.k.localeCompare(b.k)).map((t) => `<span class="pill ${t.down ? 'bad' : t.end < t.max ? 'warn' : ''}">${t.k.endsWith('left') ? 'L' : 'R'} ${t.down ? 'down' : t.end.toLocaleString('en-US')}</span>`).join(' ') : '<span class="muted small">not read</span>';
 
-const BY = { art: 'card art', cost: 'only card at that cost', cycle: 'card cycle', tie: 'same cost as another card' };
+const BY = { art: 'the card art in the video', cost: 'only card at that cost', cycle: 'card cycle', tie: 'same cost as another card' };
 function cardsCard() {
   if (!S.cards) return '';
   const st = S.story, allPlays = [...st.sides.me.plays, ...st.sides.opp.plays].filter((p) => !p.other);
   const named = allPlays.filter((p) => p.card).length, art = allPlays.filter((p) => p.by === 'art').length;
-  const noArt = Object.values(S.printSrc || {}).filter((x) => x === 'none').length;
+  const deckNames = [...(st.sides.me.deck || []), ...(st.sides.opp.deck || [])].map((c) => c.name);
+  const noArt = S.art ? deckNames.filter((n) => !S.art[n]).length : deckNames.length;
   const row = (r) => `<div class="crd"><div class="crd-h"><b>${esc(r.name)}</b><span class="co">${r.cost}</span><span class="muted small">${r.plays}×</span>${r.unsure ? '<span class="idm bad">not sure</span>' : `<span class="idm ${r.sure >= 0.85 ? 'good' : r.sure >= 0.6 ? 'warn' : 'bad'}" title="How sure the name is">${Math.round(r.sure * 100)}%</span>`}</div>
     <div class="muted small">${[r.pushes ? `in ${`${r.pushes} ${r.pushes === 1 ? 'push' : 'pushes'}`} that did ~${r.dmg.toLocaleString('en-US')} tower damage${r.downs ? ` (${r.downs} took a tower)` : ''}` : '', r.answered ? `helped answer ${`${r.answered} ${r.answered === 1 ? 'push' : 'pushes'}`}${r.stoppedClean ? ` (${r.stoppedClean} fully stopped)` : ''}` : ''].filter(Boolean).join(' · ') || 'no tower damage or answers linked to it'} ${r.unsure ? '' : ` · named by ${esc(BY[r.by] || r.by)}`}</div></div>`;
   return `<details class="card" open><summary><h2 style="margin:0">Cards in this match</h2></summary>
-    <p class="muted small">${named} of ${allPlays.length} plays named for certain${art ? ` (${art} from the card art in the video)` : ''}. The % is how sure the name is.${noArt ? ` ${noArt} cards have no art reference yet (tap Update now on Home, then analyse again) so cards that cost the same can only show as "A or B".` : ''}</p>
+    <p class="muted small">${named} of ${allPlays.length} plays named for certain${art ? ` (${art} from the card art in the video)` : ''}. The % is how sure the name is.${!S.art ? ' The card pictures could not be loaded (no connection?), so cards that cost the same can only show as "A or B". Analyse again when online.' : noArt ? ` ${noArt} of these cards have no picture yet (new cards arrive with the next data update).` : ''} Names come from the card shown in "Next", so the last few plays of a match (which never come round again) can stay unsure.</p>
     <div class="group" style="margin-top:10px">You</div>${S.cards.me.map(row).join('')}
     <div class="group" style="margin-top:14px">Them</div>${S.cards.opp.map(row).join('')}
     <p class="muted small" style="margin-top:10px">Tower damage is shared equally between the cards of a push: the video shows tower HP, not which troop hit.</p></details>`;
@@ -92,14 +107,14 @@ export function render({ data } = {}) {
   return `<h1>Replay lab</h1><p class="muted small">Pick a screen recording of one of your matches (phone upright, in-game replay). It is analysed on this phone and never uploaded.</p>
     ${card('', `<input id="lab-file" type="file" accept="video/*"><div id="lab-prog" class="muted small" style="margin-top:8px"></div>
       <div id="lab-quiz" hidden style="margin-top:14px"></div>
-      <div id="lab-stage" ${S.an ? '' : 'hidden'} style="margin-top:12px"><div style="position:relative"><video id="lab-video" playsinline muted controls ${S.url ? `src="${S.url}"` : ''}></video><div id="lab-over" hidden></div></div></div>`)}
+      <div id="lab-stage" ${S.an ? '' : 'hidden'} style="margin-top:12px"><video id="lab-video" playsinline muted controls ${S.url ? `src="${S.url}"` : ''}></video><div id="lab-cc" hidden></div></div>`)}
     <div id="lab-out">${S.an && S.story ? results() : ''}</div>${trends()}`;
 }
 
 export function bind() {
   const file = document.getElementById('lab-file'); if (!file) return;
   const prog = document.getElementById('lab-prog'), stage = document.getElementById('lab-stage'), outBox = document.getElementById('lab-out');
-  const video = document.getElementById('lab-video'), over = document.getElementById('lab-over');
+  const video = document.getElementById('lab-video'), over = document.getElementById('lab-cc');
   const redraw = () => { outBox.innerHTML = results(); };
   file.addEventListener('change', async () => {
     const f = file.files[0]; if (!f || S.busy) return;
@@ -136,6 +151,6 @@ export function bind() {
     if (!S.story) return;
     if (e.target.closest('#lab-all')) { await start(Math.max(0, S.story.tl.start - 1)); return; }
     const b = e.target.closest('.lab-m'); if (b) { const m = S.moments[+b.dataset.i]; await start(m.start); return; }
-    const p = e.target.closest('.pbp'); if (p) { S.guide?.stop(); S.guide = null; stage.scrollIntoView({ block: 'start', behavior: 'smooth' }); video.currentTime = Math.max(0, +p.dataset.t - 2); video.playbackRate = 1; video.play().catch(() => {}); }
+    const p = e.target.closest('.pbp'); if (p) { S.guide?.stop(); S.guide = null; video.controls = true; stage.scrollIntoView({ block: 'start', behavior: 'smooth' }); video.currentTime = Math.max(0, +p.dataset.t - 2); video.playbackRate = 1; video.play().catch(() => {}); }
   });
 }

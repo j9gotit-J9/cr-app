@@ -131,7 +131,7 @@ document.getElementById('tabs')?.addEventListener('click', (e) => { const a = e.
 })();
 app.addEventListener('click', async (e) => { if (e.target.closest('#retry')) { app.innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'; await reload(); } });
 // App version: bumped with every release (version.json on the site says what is live).
-export const APP_VERSION = '2026-12-10d';
+export const APP_VERSION = '2026-12-10e';
 let SWREG = null;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then((r) => { SWREG = r; }).catch(() => {});
 // When you come back to the app, check whether a newer version is live and offer a one-tap reload.

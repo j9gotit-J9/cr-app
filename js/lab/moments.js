@@ -39,7 +39,7 @@ function attackMoment(st, a) {
     captions: [
       { at: Math.max(0, a.t0 - 2.5), text: `${a.clock} · ${mine ? `You have ${attElx ?? '?'} elixir, they have ${defElx ?? '?'}` : `They have ${attElx ?? '?'} elixir, you have ${defElx ?? '?'}`}.${!mine && defElx !== null && defElx <= 3 ? ' You are low, so a push now is hard to stop.' : ''}`, hold: true },
       ...(a.cards.length ? [{ at: a.t0, text: `${mine ? 'You play' : 'They play'} ${cards} (${a.cost} elixir).` }] : []),
-      ...(ans ? [{ at: a.answer[0].t, text: `${mine ? 'They answer' : 'You answer'} with ${ans}${a.reaction !== null ? `, ${a.reaction.toFixed(1)}s later` : ''}.` }] : []),
+      ...(ans ? [{ at: a.answer[0].t, text: `${mine ? 'They answer' : 'You answer'} with ${ans}${a.reaction === null ? '' : a.reaction < 0.3 ? ' right away' : `, ${a.reaction.toFixed(1)}s later`}.` }] : []),
       { at: a.end + 1, text: `${cap(list(towerTxt))} ${secs}. ${lesson}`, hold: true },
     ],
   };
@@ -71,7 +71,7 @@ function stoppedMoment(st, p, counter) {
 function leakMoment(st, l, side) {
   const mine = side === 'me';
   return { kind: 'leak', side, lesson: mine ? 'leak' : 'theyleak', tone: mine ? 'bad' : 'good', score: l.wasted * 1.2, start: Math.max(0, l.t - 3), hit: l.t, end: l.t + l.secs,
-    title: `${mine ? 'You' : 'They'} sat at full elixir for ${Math.round(l.secs)}s`,
+    title: `${mine ? 'You' : 'Opponent'} sat at full elixir for ${Math.round(l.secs)}s`,
     captions: [{ at: l.t, text: `${st.clock(l.t)} · ${mine ? 'Your' : 'Their'} elixir is full.` }, { at: l.t + l.secs, text: `${Math.round(l.secs)}s at 10 elixir: about ${l.wasted} elixir ${mine ? 'wasted. Place something cheap at the back instead of waiting.' : 'wasted by them.'}`, hold: true }] };
 }
 
@@ -83,14 +83,20 @@ export function findMoments(st, max = 10) {
     if (p.cost >= 4) out.push(stoppedMoment(st, p, counter));
   }
   for (const side of ['me', 'opp']) for (const l of st.sides[side].leaks) if (l.wasted >= 2) out.push(leakMoment(st, l, side));
+  if (st.tiebreak) {
+    const tb = st.tiebreak, won = tb.winner === 'me', whose = tb.k.startsWith('me') ? 'your' : 'their';
+    out.push({ kind: 'down', side: won ? 'me' : 'opp', lesson: 'tiebreak', tone: won ? 'good' : 'bad', score: 99, start: Math.max(0, tb.t - 8), hit: tb.t, end: tb.t,
+      title: `Overtime ran out level: the tiebreaker destroyed ${whose} ${TOWER_NAMES[tb.k].replace(/^(your|their) /, '')} (lowest tower, ${n(tb.hp)} HP). ${won ? 'You win' : 'They win'}.`,
+      captions: [{ at: tb.t, text: `Time's up with crowns level. The lowest tower on the field (${whose}, ${n(tb.hp)} HP) is destroyed: ${won ? 'you win' : 'they win'}. ${won ? 'Chip damage in overtime decided this.' : 'Every bit of chip damage counts in overtime.'}`, hold: true }] });
+  }
   return out.sort((a, b) => b.score - a.score).slice(0, max).sort((a, b) => a.hit - b.hit).map((m) => ({ ...m, clock: st.clock(m.hit) }));
 }
 
 /** Every play and tower change in order, for the play-by-play list. */
 export function playByPlay(st) {
   const rows = [];
-  for (const side of ['me', 'opp']) for (const p of st.sides[side].plays) rows.push({ t: p.t, side, kind: p.other ? 'other' : 'play', text: p.other ? `${p.cost} elixir spent (ability or unreadable)` : st.label(p), cost: p.cost, sure: p.sure });
-  for (const [k, v] of Object.entries(st.hp)) if (v) for (const d of v.drops) rows.push({ t: d.t, side: k.startsWith('me') ? 'me' : 'opp', kind: d.destroyed ? 'down' : 'hp', text: d.destroyed ? `${cap(TOWER_NAMES[k])} destroyed` : `${cap(TOWER_NAMES[k])} −${n(d.from - d.to)} (${n(d.to)} left)` });
+  for (const side of ['me', 'opp']) for (const p of st.sides[side].plays) rows.push({ t: p.t, side, kind: p.other ? 'other' : 'play', text: p.other ? (p.ability ? `${p.ability}'s Hero ability (${p.cost} elixir)` : `${p.cost} elixir spent (ability or unreadable)`) : st.label(p), cost: p.cost, sure: p.sure });
+  for (const [k, v] of Object.entries(st.hp)) if (v) for (const d of v.drops) rows.push({ t: d.t, side: k.startsWith('me') ? 'me' : 'opp', kind: d.destroyed ? 'down' : 'hp', text: d.destroyed ? `${cap(TOWER_NAMES[k])} destroyed${d.tiebreak ? ' (tiebreaker: lowest tower when overtime ran out)' : ''}` : `${cap(TOWER_NAMES[k])} −${n(d.from - d.to)} (${n(d.to)} left)` });
   return rows.sort((a, b) => a.t - b.t).map((r) => ({ ...r, clock: st.clock(r.t) }));
 }
 
