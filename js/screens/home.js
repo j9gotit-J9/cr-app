@@ -1,3 +1,4 @@
+import { load as trainLoad, streak as trainStreak, dayKey as trainDay } from '../train/progress.js';
 import { loadSettings } from '../data.js';
 import { goals } from '../local.js';
 import { progress } from './goals.js';
@@ -31,12 +32,13 @@ export function bind({ onUpdate, redraw }) {
 
 // What's new: shown once per release on Home until dismissed.
 const WN_KEY = 'cr-whatsnew', WN_VER = '2026-12-10';
-const WHATS_NEW = ['Card pages: tap any card to see your record with it and against it', 'Habits report card, Upgrade priority, Sessions with a stop-rule test, Calendar, Badges', 'Deck check: paste a deck link from the game', 'Copy any deck straight into Clash Royale (after the next update)', 'Customise this Home screen (button at the bottom)'];
+const WHATS_NEW = ['Train (More → Train): lessons and drills for counting their elixir and card cycle, six levels, and a daily puzzle', 'Replay lab: "Why you won / lost" at the top of every analysed match, saved into the match', 'Replay lab: opponent cards named from the card art in your video'];
 const whatsNew = () => { let seen = null; try { seen = localStorage.getItem(WN_KEY); } catch { /* ignore */ } return seen === WN_VER ? '' : `<section class="card hero" id="wn"><h2>New in this update</h2><ul class="why" style="margin:0 0 4px">${WHATS_NEW.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><button type="button" class="sm" id="wn-ok">Got it</button></section>`; };
 
 // Home layout: which sections show and in what order (kept on this phone).
 const LAY_KEY = 'cr-home-v1';
-const SECTIONS = [['today', 'Today'], ['plan', 'Plan for your next session'], ['stats', 'Quick stats'], ['form', 'Form'], ['goals', 'Goals'], ['tilt', 'Take-a-break warning'], ['actions', 'Do this next'], ['habit', 'Habit to work on'], ['problem', 'Biggest problem'], ['week', 'This week'], ['damage', 'Tower damage'], ['badge', 'Next badge'], ['jump', 'Shortcuts']];
+const trainState = () => { const p = trainLoad(); return { done: p.daily[trainDay()], streak: trainStreak(p) }; };
+const SECTIONS = [['today', 'Today'], ['train', 'Daily training puzzle'], ['plan', 'Plan for your next session'], ['stats', 'Quick stats'], ['form', 'Form'], ['goals', 'Goals'], ['tilt', 'Take-a-break warning'], ['actions', 'Do this next'], ['habit', 'Habit to work on'], ['problem', 'Biggest problem'], ['week', 'This week'], ['damage', 'Tower damage'], ['badge', 'Next badge'], ['jump', 'Shortcuts']];
 let EDIT = false;
 function layout() {
   let saved = []; try { saved = JSON.parse(localStorage.getItem(LAY_KEY)) || []; } catch { /* ignore */ }
@@ -124,6 +126,7 @@ export function render({ data, source }) {
     week: () => weeklyCard(data.weekly),
     damage: () => (data.damage?.avgDealt !== undefined ? card('Tower damage', `<p class="insight">You deal <b class="${data.damage.avgShare >= 0.55 ? 'good' : data.damage.avgShare <= 0.45 ? 'bad' : ''}">${pct(data.damage.avgShare)}</b> of all tower damage: about ${data.damage.avgDealt.toLocaleString('en-US')} dealt vs ${data.damage.avgTaken.toLocaleString('en-US')} taken per game.</p><a class="small" href="#/damage">See the damage breakdown ›</a>`) : ''),
     badge: () => (nb ? card('Next badge', `<div style="display:flex;gap:12px;align-items:center"><span class="ring" style="--p:${Math.floor((nb.v / nb.goal) * 100)}" data-t="${Math.floor((nb.v / nb.goal) * 100)}%"></span><div><b>${esc(nb.name)}</b><p class="small muted" style="margin:2px 0 0">${esc(nb.desc)} · ${nb.v.toLocaleString()} / ${nb.goal.toLocaleString()}</p></div></div><a class="small" href="#/badges">All badges ›</a>`) : ''),
+    train: () => { const tp = trainState(); return card('Daily training puzzle', `<p class="insight" style="margin:0 0 10px">${tp.done !== undefined ? `Done today (${Math.round(tp.done * 100)}%). Streak: <b>${tp.streak} ${tp.streak === 1 ? 'day' : 'days'}</b>.` : `5 quick questions on counting their elixir and cycle.${tp.streak ? ` Keep your <b>${tp.streak}-day</b> streak going.` : ''}`}</p><a class="btn${tp.done !== undefined ? ' ghost' : ''}" href="#/train">${tp.done !== undefined ? 'Open Train' : 'Start today\'s puzzle'}</a>`); },
     jump: () => `<div class="group">Jump to</div><div class="menu">${['playbook', 'habits', 'upgrades', 'sessions'].map((k) => ALL.find((x) => x[0] === k)).filter(Boolean).map(tileLink).join('')}</div>`,
   };
   const L = layout();

@@ -3,6 +3,8 @@
 // that decided the game and plays them back with commentary.
 import { card, esc, plural, info } from '../ui.js';
 import { saveNote, deleteNote, guessMatch, allNotes } from '../lab/notes.js';
+import { CAUSE_TEXT } from '../lab/verdict.js';
+import { elixirAt } from '../lab/story.js';
 
 let ctx = { matches: [], tz: 'America/New_York', icons: {}, data: null };
 let S = { an: null, url: '', fileTime: 0, matchT: null, story: null, moments: [], rows: [], sum: null, busy: false, guide: null };
@@ -40,7 +42,22 @@ async function compute() {
   S.art = await loadArt();
   S.story = buildStory(S.an, decks, {}, S.art);
   S.moments = M.findMoments(S.story); S.rows = M.playByPlay(S.story); S.sum = M.summary(S.story); S.cards = M.cardReport(S.story);
-  if (S.matchT) saveNote(S.matchT, S.moments, S.an.duration, S.sum);
+  const V = await import('../lab/verdict.js'); S.verdict = V.verdict(S.story, m?.result || null);
+  if (S.matchT) saveNote(S.matchT, S.moments, S.an.duration, S.sum, S.verdict, opponentPlays(S.story));
+}
+
+// The opponent's plays (time, cost, card if known), kept with the match notes so the Train section can turn your own
+// games into counting drills. Cards only: no names, no video.
+const opponentPlays = (st) => ({ deck: (st.sides.opp.deck || []).map((c) => ({ name: c.name, cost: c.cost })), start: st.tl.start, double: st.tl.double, end: st.tl.end,
+  plays: st.sides.opp.plays.filter((p) => !p.other).map((p) => ({ t: +(p.t - st.tl.start).toFixed(1), cost: p.cost, card: p.card || null, e: elixirAt(st.lv.opp, p.t - 0.3) })) });
+
+function verdictCard() {
+  const v = S.verdict; if (!v || !S.story) return '';
+  const head = v.result === 'win' ? 'Why you won' : v.result === 'loss' ? 'Why you lost' : 'What decided it';
+  const row = (x, i) => `<button type="button" class="vd-row" data-t="${Math.max(0, x.t - 6)}"><span class="vd-n ${x.good ? 'good' : 'bad'}">${i + 1}</span><span class="vd-tx"><b>${esc(x.title)}</b><span class="muted small">${esc(x.detail)}</span></span><span class="vd-ck">${esc(x.clock || '')} ▸</span></button>`;
+  const body = v.why.length ? v.why.map(row).join('') : '<p class="muted" style="margin:0">Nothing big stood out: no push took serious damage and no big elixir swings. A close game decided by small things the video cannot see, like placement.</p>';
+  const also = v.also ? `<div class="group" style="margin-top:12px">${v.result === 'win' ? 'Watch out for' : 'What went right'}</div>${row(v.also, -1).replace('>0<', '>•<')}` : '';
+  return `<section class="card verdict"><h2>${head}</h2>${body}${also}<p class="muted small" style="margin:10px 0 0">Ranked by the tower damage or elixir each was worth. Tap one to watch it. The video shows elixir, cards and tower HP; it cannot show where cards were placed.</p></section>`;
 }
 
 const towerLine = (ts) => ts.length ? ts.sort((a, b) => a.k.localeCompare(b.k)).map((t) => `<span class="pill ${t.down ? 'bad' : t.end < t.max ? 'warn' : ''}">${t.k.endsWith('left') ? 'L' : 'R'} ${t.down ? 'down' : t.end.toLocaleString('en-US')}</span>`).join(' ') : '<span class="muted small">not read</span>';
@@ -67,6 +84,7 @@ function results() {
   const mrow = (m, i) => `<button type="button" class="lab-m" data-i="${i}"><span class="pill ${m.tone}">${KIND[m.kind][1]}</span><b>${esc(S.story.clock(m.hit))}</b><span>${esc(m.title)}</span></button>`;
   const prow = (r) => `<button type="button" class="pbp ${r.side} ${r.kind}" data-t="${r.t}"><span class="ck">${esc(r.clock)}</span><span class="who">${r.side === 'me' ? 'You' : 'Them'}</span><span class="tx">${esc(r.text)}${r.kind === 'play' && r.sure && r.sure < 0.75 ? ' <i>?</i>' : ''}</span>${r.cost ? `<span class="co">${r.cost}</span>` : ''}</button>`;
   return `${card('Which match is this?', ctx.matches.length ? `<select id="lab-match">${opts}<option value=""${S.matchT ? '' : ' selected'}>Not in the list</option></select><p class="muted small" style="margin:8px 0 0">${st.named ? 'Card names come from this match\'s decks. Notes are saved to it on this phone.' : 'Pick the match to name the cards (it needs both decks). Without it, plays show as elixir costs.'}</p>` : '<p class="muted small" style="margin:0">Load your games first (Settings) so the lab can name cards.</p>')}
+    ${verdictCard()}
     <section class="card hero"><h2>The match</h2>
       <div class="kv"><span>Your towers</span><span>${towerLine(s.me.towers)}</span></div>
       <div class="kv"><span>Their towers</span><span>${towerLine(s.opp.towers)}</span></div>
@@ -93,11 +111,16 @@ export function labTrends(notes) {
     ['none', 'Nothing was played against their push'], ['intofull', 'You pushed into a full elixir bar'], ['leak', 'You sat at full elixir'],
     ['punish', 'You punished them while they were low'], ['defended', 'You stopped their push cleanly'],
   ].map(([k, label]) => ({ k, label, n: c(k) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
-  return { matches: list.length, items, reaction: react.length ? react[react.length >> 1] : null, wasted: wasted.length ? wasted.reduce((a, b) => a + b, 0) / wasted.length : null };
+  // what decided your losses, from each match's verdict (one count per match per reason)
+  const losses = list.filter((n) => n.verdict?.result === 'loss'), seen = {};
+  for (const n of losses) for (const k of new Set(n.verdict.keys || [])) seen[k] = (seen[k] || 0) + 1;
+  const decides = Object.entries(seen).map(([k, c]) => ({ k, n: c })).sort((a, b) => b.n - a.n);
+  return { matches: list.length, losses: losses.length, decides, items, reaction: react.length ? react[react.length >> 1] : null, wasted: wasted.length ? wasted.reduce((a, b) => a + b, 0) / wasted.length : null };
 }
 function trends() {
   const t = labTrends(allNotes()); if (!t) return '';
-  return card(`Across your ${t.matches} analysed matches`, `${t.items.slice(0, 6).map((x) => `<div class="kv"><span>${esc(x.label)}</span><b class="${['punish', 'defended'].includes(x.k) ? 'good' : 'bad'}">${x.n}×</b></div>`).join('')}
+  const dec = t.decides.length ? `<div class="group">What usually costs you games</div>${t.decides.slice(0, 4).map((x) => `<div class="kv"><span>${esc(CAUSE_TEXT[x.k] || x.k)}</span><b class="bad">${x.n} of ${t.losses} losses</b></div>`).join('')}<div class="group" style="margin-top:12px">Moments</div>` : '';
+  return card(`Across your ${t.matches} analysed matches`, `${dec}${t.items.slice(0, 6).map((x) => `<div class="kv"><span>${esc(x.label)}</span><b class="${['punish', 'defended'].includes(x.k) ? 'good' : 'bad'}">${x.n}×</b></div>`).join('')}
     ${t.reaction !== null ? `<div class="kv"><span>Typical time to answer their pushes</span><b>${t.reaction.toFixed(1)}s</b></div>` : ''}${t.wasted !== null ? `<div class="kv"><span>Elixir you waste per match</span><b>${t.wasted.toFixed(1)}</b></div>` : ''}
     <p class="muted small" style="margin:8px 0 0">The most common problem across matches is the one worth fixing first.</p>`);
 }
@@ -150,6 +173,7 @@ export function bind() {
   outBox.addEventListener('click', async (e) => {
     if (!S.story) return;
     if (e.target.closest('#lab-all')) { await start(Math.max(0, S.story.tl.start - 1)); return; }
+    const vr = e.target.closest('.vd-row'); if (vr) { await start(+vr.dataset.t); return; }
     const b = e.target.closest('.lab-m'); if (b) { const m = S.moments[+b.dataset.i]; await start(m.start); return; }
     const p = e.target.closest('.pbp'); if (p) { S.guide?.stop(); S.guide = null; video.controls = true; stage.scrollIntoView({ block: 'start', behavior: 'smooth' }); video.currentTime = Math.max(0, +p.dataset.t - 2); video.playbackRate = 1; video.play().catch(() => {}); }
   });

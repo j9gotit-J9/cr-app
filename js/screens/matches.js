@@ -41,8 +41,9 @@ export function bindJournal(m) {
   note.addEventListener('input', save);
 }
 function notesCard(m) {
-  const n = getLabNote(m.t); if (!n || !n.moments?.length) return '';
-  const items = n.moments.map((x) => {
+  const n = getLabNote(m.t); if (!n || (!n.moments?.length && !n.verdict?.why?.length)) return '';
+  const vd = n.verdict?.why?.length ? `<div class="group">${n.verdict.result === 'win' ? 'Why you won' : n.verdict.result === 'loss' ? 'Why you lost' : 'What decided it'}</div>${n.verdict.why.map((x, i) => `<div style="margin:0 0 10px"><span class="pill ${x.good ? 'good' : 'bad'}">${i + 1}</span> <b>${esc(x.title)}</b>${x.clock ? ` <span class="muted small">${esc(x.clock)}</span>` : ''}<div class="muted small" style="margin-top:4px">${esc(x.detail)}</div></div>`).join('')}<div class="group" style="margin-top:12px">Key moments</div>` : '';
+  const items = vd + n.moments.map((x) => {
     const lesson = x.captions?.length ? x.captions[x.captions.length - 1].text : '';
     return `<div style="margin:0 0 12px"><span class="pill ${x.tone}">${esc(x.clock || mmss(x.hit))}</span> <b>${esc(x.title)}</b><div class="muted small" style="margin-top:4px">${esc(lesson)}</div></div>`;
   }).join('');

@@ -8,9 +8,9 @@ export const getNote = (matchT) => read()[matchT] || null;
 export const hasNote = (matchT) => !!read()[matchT];
 export const deleteNote = (matchT) => { const o = read(); delete o[matchT]; return write(o); };
 export const allNotes = () => read();
-export function saveNote(matchT, moments, duration, sum = null) {
+export function saveNote(matchT, moments, duration, sum = null, verdict = null, opp = null) {
   const o = read();
-  o[matchT] = { v: 2, saved: new Date().toISOString(), duration: Math.round(duration || 0), sum: sum ? { reaction: sum.reaction, wasted: sum.me.wasted, theirWasted: sum.opp.wasted, dealt: sum.me.dealt, taken: sum.opp.dealt } : null, moments: moments.map((m) => ({ kind: m.kind, side: m.side, tone: m.tone, lesson: m.lesson || null, clock: m.clock || null, start: +m.start.toFixed(1), hit: +m.hit.toFixed(1), end: +m.end.toFixed(1), title: m.title, captions: m.captions.map((c) => ({ at: +c.at.toFixed(1), text: c.text })) })) };
+  o[matchT] = { v: 2, saved: new Date().toISOString(), duration: Math.round(duration || 0), sum: sum ? { reaction: sum.reaction, wasted: sum.me.wasted, theirWasted: sum.opp.wasted, dealt: sum.me.dealt, taken: sum.opp.dealt } : null, verdict: verdict ? { result: verdict.result, keys: verdict.keys, why: verdict.why.map((x) => ({ good: x.good, title: x.title, detail: x.detail, clock: x.clock || null })), also: verdict.also ? { good: verdict.also.good, title: verdict.also.title, clock: verdict.also.clock || null } : null } : null, opp: opp || null, moments: moments.map((m) => ({ kind: m.kind, side: m.side, tone: m.tone, lesson: m.lesson || null, clock: m.clock || null, start: +m.start.toFixed(1), hit: +m.hit.toFixed(1), end: +m.end.toFixed(1), title: m.title, captions: m.captions.map((c) => ({ at: +c.at.toFixed(1), text: c.text })) })) };
   const keys = Object.keys(o).sort((a, b) => (o[a].saved < o[b].saved ? 1 : -1));
   for (const k of keys.slice(MAX)) delete o[k];
   return write(o);

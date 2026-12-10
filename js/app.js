@@ -26,6 +26,7 @@ import * as calendar from './screens/calendar.js';
 import * as sessions from './screens/sessions.js';
 import * as badges from './screens/badges.js';
 import * as trivia from './screens/trivia.js';
+import * as train from './screens/train.js';
 import * as scout from './screens/scout.js';
 import * as trends from './screens/trends.js';
 import * as collection from './screens/collection.js';
@@ -36,7 +37,7 @@ import { esc } from './ui.js';
 import { requestUpdate, markAttempt, due } from './updater.js';
 import { loadSettings } from './data.js';
 
-const ROUTES = { home, settings, more, matches, match: matches, matchups, decks, collection, trends, insights, meta, season, swap, war, damage, records, scout, lab, playbook, timing, decklab, projector, goals, journal, recap, card: cardPage, deckcheck, habits, upgrades, calendar, day: calendar, sessions, badges, trivia };
+const ROUTES = { home, settings, more, matches, match: matches, matchups, decks, collection, trends, insights, meta, season, swap, war, damage, records, scout, lab, playbook, timing, decklab, projector, goals, journal, recap, card: cardPage, deckcheck, habits, upgrades, calendar, day: calendar, sessions, badges, trivia, train };
 const TAB_OF = { home: 'home', matches: 'matches', match: 'matches', matchups: 'matchups', playbook: 'matchups', decks: 'decks', decklab: 'decks', deckcheck: 'decks' };
 const state = { data: null, source: 'sample', note: '', error: '' };
 const app = document.getElementById('app');
@@ -131,7 +132,7 @@ document.getElementById('tabs')?.addEventListener('click', (e) => { const a = e.
 })();
 app.addEventListener('click', async (e) => { if (e.target.closest('#retry')) { app.innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'; await reload(); } });
 // App version: bumped with every release (version.json on the site says what is live).
-export const APP_VERSION = '2026-12-10e';
+export const APP_VERSION = '2026-12-10f';
 let SWREG = null;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then((r) => { SWREG = r; }).catch(() => {});
 // When you come back to the app, check whether a newer version is live and offer a one-tap reload.
