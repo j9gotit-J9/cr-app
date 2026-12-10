@@ -18,6 +18,13 @@ import * as projector from './screens/projector.js';
 import * as goals from './screens/goals.js';
 import * as journal from './screens/journal.js';
 import * as recap from './screens/recap.js';
+import * as cardPage from './screens/card.js';
+import * as deckcheck from './screens/deckcheck.js';
+import * as habits from './screens/habits.js';
+import * as upgrades from './screens/upgrades.js';
+import * as calendar from './screens/calendar.js';
+import * as sessions from './screens/sessions.js';
+import * as badges from './screens/badges.js';
 import * as scout from './screens/scout.js';
 import * as trends from './screens/trends.js';
 import * as collection from './screens/collection.js';
@@ -28,8 +35,8 @@ import { esc } from './ui.js';
 import { requestUpdate, markAttempt, due } from './updater.js';
 import { loadSettings } from './data.js';
 
-const ROUTES = { home, settings, more, matches, match: matches, matchups, decks, collection, trends, insights, meta, season, swap, war, damage, records, scout, lab, playbook, timing, decklab, projector, goals, journal, recap };
-const TAB_OF = { home: 'home', matches: 'matches', match: 'matches', matchups: 'matchups', playbook: 'matchups', decks: 'decks', decklab: 'decks' };
+const ROUTES = { home, settings, more, matches, match: matches, matchups, decks, collection, trends, insights, meta, season, swap, war, damage, records, scout, lab, playbook, timing, decklab, projector, goals, journal, recap, card: cardPage, deckcheck, habits, upgrades, calendar, day: calendar, sessions, badges };
+const TAB_OF = { home: 'home', matches: 'matches', match: 'matches', matchups: 'matchups', playbook: 'matchups', decks: 'decks', decklab: 'decks', deckcheck: 'decks' };
 const state = { data: null, source: 'sample', note: '', error: '' };
 const app = document.getElementById('app');
 
@@ -81,11 +88,13 @@ function draw() {
   const banner = failed || stale || sampleBanner;
   app.innerHTML = banner + mod.render({ ...state, route: name, arg });
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (TAB_OF[name] || (name === 'home' ? 'home' : 'more'))));
-  window.scrollTo(0, 0);
+  const key = location.hash;
+  window.scrollTo(0, POP && SCROLL[key] ? SCROLL[key] : 0); POP = false;
   if (mod.bind) mod.bind({
     onSave: async (s) => { saveSettings(s); app.innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'; await reload(); if (!state.error) location.hash = '#/home'; },
     onSample: async () => { clearReal(); await reload(); },
     onUpdate: () => update({ manual: true }),
+    redraw: () => { const y = window.scrollY; draw(); window.scrollTo(0, y); },
   });
 }
 
@@ -94,7 +103,30 @@ window.addEventListener('error', (e) => {
   const t = e.target;
   if (t?.tagName === 'IMG' && t.classList.contains('ci')) { const span = document.createElement('span'); span.className = t.className + ' ci-ph'; span.setAttribute('role', 'img'); span.setAttribute('aria-label', t.dataset.n || ''); span.textContent = (t.dataset.n || '?').replace(/[^A-Za-z0-9 .]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '?'; t.replaceWith(span); }
 }, true);
-window.addEventListener('hashchange', draw);
+// In-app history: lets "Back" go to the screen you came from (the installed app has no browser back button),
+// and remembers how far down each screen you were so going back lands in the same place.
+const STACK = [location.hash || '#/home'], SCROLL = {}; let POP = false;
+window.addEventListener('scroll', () => { SCROLL[location.hash || '#/home'] = window.scrollY; }, { passive: true });
+window.addEventListener('hashchange', () => {
+  const h = location.hash || '#/home';
+  if (STACK.length > 1 && STACK[STACK.length - 2] === h) { STACK.pop(); POP = true; } else STACK.push(h);
+  if (STACK.length > 50) STACK.splice(0, STACK.length - 50);
+  draw();
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-back]');
+  if (b && STACK.length > 1) { e.preventDefault(); history.back(); }
+});
+// Tapping the tab you are already on scrolls back to the top.
+document.getElementById('tabs')?.addEventListener('click', (e) => { const a = e.target.closest('a'); if (a && a.getAttribute('href') === location.hash) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); } });
+// Pull down on Home to update (the installed app has no browser refresh).
+(() => {
+  let y0 = null, pulled = 0; const tip = document.createElement('div'); tip.id = 'ptr'; tip.textContent = 'Pull to update'; document.body.appendChild(tip);
+  const can = () => (location.hash === '' || location.hash === '#/home') && window.scrollY <= 0 && loadSettings().repo && loadSettings().token && state.source !== 'sample';
+  document.addEventListener('touchstart', (e) => { y0 = can() ? e.touches[0].clientY : null; pulled = 0; }, { passive: true });
+  document.addEventListener('touchmove', (e) => { if (y0 === null) return; pulled = e.touches[0].clientY - y0; if (pulled > 10) { tip.classList.add('on'); tip.style.transform = `translate(-50%, ${Math.min(70, pulled / 2)}px)`; tip.textContent = pulled > 110 ? 'Release to update' : 'Pull to update'; } }, { passive: true });
+  document.addEventListener('touchend', () => { if (y0 !== null && pulled > 110) update({ manual: true }); y0 = null; tip.classList.remove('on'); tip.style.transform = ''; }, { passive: true });
+})();
 app.addEventListener('click', async (e) => { if (e.target.closest('#retry')) { app.innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'; await reload(); } });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 // Ask for fresh data when the app opens or returns to the front (at most every 20 minutes).

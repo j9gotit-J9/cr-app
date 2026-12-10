@@ -1,6 +1,6 @@
 // Scout: pick the deck type you are facing (or expect) and see your record against it, the cards it usually
 // brings, your last games against it and your own note. Built only from data already on the phone.
-import { card, esc, pct, plural, range, rangeBar, tone, prettyDate, cardImg } from '../ui.js';
+import { card, esc, pct, plural, range, rangeBar, tone, prettyDate, cardImg, cardLink } from '../ui.js';
 import { getNote, keyFor } from '../notes.js';
 
 let DATA = null, PICK = '';
@@ -23,7 +23,7 @@ function body(data, arch) {
   const all = data.matchups?.allOppCards || {};
   const note = getNote(keyFor('a', arch));
   return `${card(esc(arch), `<p class="insight">${verdict(t)}</p>${t && t.n ? `<div class="top"><span><b>${t.w}–${t.l}${t.d ? `–${t.d}` : ''}</b> · ${pct(t.wr)}</span><span class="small muted" style="margin-left:10px">${plural(t.n, 'game')}</span></div>${rangeBar(t)}<div class="small muted">plausible range ${range(t)}</div>` : ''}`)}
-    ${top.length ? card('Cards they usually bring', `<p class="muted small">From your last ${plural(games.length, 'game')} against this deck type. The percentage is your win rate against any deck with that card.</p>${top.map(([n, c]) => { const a = all[n]; return `<div class="crow"><div class="top"><span style="display:flex;align-items:center;gap:8px">${cardImg(n, data.icons, '', 'ci')}<b>${esc(n)}</b></span><span class="small ${a ? tone(a.wr, a.n).cls : ''}">${a && a.n >= 8 ? pct(a.wr) + ' win' : 'few games'} · ${c}/${games.length}</span></div></div>`; }).join('')}`) : ''}
+    ${top.length ? card('Cards they usually bring', `<p class="muted small">From your last ${plural(games.length, 'game')} against this deck type. The percentage is your win rate against any deck with that card.</p>${top.map(([n, c]) => { const a = all[n]; return `<div class="crow"><div class="top">${cardLink(n, `<span style="display:flex;align-items:center;gap:8px">${cardImg(n, data.icons, '', 'ci')}<b>${esc(n)}</b></span>`)}<span class="small ${a ? tone(a.wr, a.n).cls : ''}">${a && a.n >= 8 ? pct(a.wr) + ' win' : 'few games'} · ${c}/${games.length}</span></div></div>`; }).join('')}`) : ''}
     ${games.length ? card('Your last games against it', `<div class="list">${games.slice(0, 5).map((m) => { const [w, cls] = WORD[m.result] || WORD.draw; return `<a href="#/match/${encodeURIComponent(m.id)}"><span><b class="${cls}">${w}</b> <b>${m.score[0]}–${m.score[1]}</b><br><span class="muted small">${esc(prettyDate(m.t, data.tz))}</span></span><span class="chev">›</span></a>`; }).join('')}</div>`) : ''}
     ${card('Your note', note ? `<p style="white-space:pre-wrap;margin:0">${esc(note)}</p><a class="small" href="#/matchups" style="color:var(--accent)">Edit in Matchups</a>` : `<p class="muted small">No note for this deck type yet. Write what works against it in <a href="#/matchups" style="color:var(--accent)">Matchups</a> and it shows here.</p>`)}`;
 }

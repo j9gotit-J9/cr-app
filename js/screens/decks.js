@@ -1,6 +1,7 @@
 // Decks: win rate per deck, per-card results, and card-pair/trio synergy.
 import { radar, synergyMatrix } from '../charts.js';
 import { deckGrid } from '../deckview.js';
+import { subnav, DECK_TABS } from '../ui.js';
 import { card, esc, pct, range, record, rangeBar, notEnough, cardImg, plural } from '../ui.js';
 
 let ICONS = {};
@@ -12,7 +13,7 @@ function deckCard(d) {
     : '<p class="muted small" style="margin:8px 0 0">Not enough games per deck type yet to compare.</p>';
   return card('', `<div class="top" style="display:flex;justify-content:space-between;gap:10px"><b>${esc(d.archetype)}</b><span class="small">${record(d)} · ${pct(d.wr)} <span class="muted">(${d.n})</span></span></div>
     ${rangeBar(d)}<p class="muted small" style="margin:2px 0 6px">${d.avgElixir ?? '–'} avg elixir · ${d.cycleCost ?? '–'} cycle · range ${range(d)}${d.n < 8 ? ' · <b class="warn">few games</b>' : ''}</p>
-    ${deckGrid(d.slots?.length ? d.slots : d.cards.map((n) => ({ n, l: null, f: '' })), ICONS)}${note}`);
+    ${deckGrid(d.slots?.length ? d.slots : d.cards.map((n) => ({ n, l: null, f: '' })), ICONS, { copy: true })}${note}`);
 }
 
 function comboRows(rows, empty) {
@@ -27,8 +28,8 @@ export function render({ data }) {
   const down = d.byCard.filter((r) => (r.vsOverall ?? 0) < 0).sort((a, b) => a.vsOverall - b.vsOverall).slice(0, 5);
   const row = (r) => `<div class="crow"><div class="top"><b class="nm">${cardImg(r.name, data.icons)}${esc(r.name)}</b><span class="small ${r.vsOverall >= 0 ? 'good' : 'bad'}">${r.vsOverall >= 0 ? '+' : ''}${(r.vsOverall * 100).toFixed(0)} pts <span class="muted">(${plural(r.n, 'game')})</span></span></div></div>`;
   const s = d.synergy;
-  return `<h1>Decks</h1>
-    <p class="muted small" style="margin:-6px 2px 10px">${d.sample} ${esc(data.scope?.name ?? '')} games. Same 8 cards = same deck.</p>
+  return `<h1>Decks</h1>${subnav(DECK_TABS, 'decks')}
+    <p class="muted small">${d.sample} ${esc(data.scope?.name ?? '')} games. Same 8 cards = same deck.</p>
     ${profile(d.decks[0])}
     ${d.decks.length ? d.decks.slice(0, 6).map(deckCard).join('') : card('', notEnough('decks'))}
     ${card('Cards in your decks vs your average', `<p class="insight">How your win rate changes in games where a card was in your deck. Cards that travel together share credit, so treat small gaps as noise.</p>

@@ -9,7 +9,7 @@ function now(c, per) {
   const phase = PHASE[c.periodType] || 'Clan war';
   const me = c.me;
   const tail = c.periodType === 'training' ? '<p class="muted small">Training days: decks are not used yet. War days are when fame is earned.</p>' : '';
-  return `<div class="row"><div><div class="big">${me ? me.decksUsedToday ?? '–' : '–'}<span class="muted small"> / ${per / 4} today</span></div><div class="muted small">your decks used today</div></div>
+  return `<div class="row"><div><div class="big">${me ? me.decksUsedToday ?? '–' : '–'}<span class="muted small" style="font-size:16px;letter-spacing:0"> of ${per / 4}</span></div><div class="muted small">your decks used today</div></div>
     <div><div class="mid">${me?.fame ?? '–'}</div><div class="muted small">your fame this week</div></div></div>
     <p style="margin-top:10px">${esc(phase)}${DAY(c.periodIndex) ? `, day ${DAY(c.periodIndex)}` : ''}. Clan is <b>${c.rank ? `#${c.rank}` : '–'}</b>${c.clans ? ` of ${c.clans}` : ''} with ${c.clanFame.toLocaleString()} fame.</p>
     <p class="muted small">${c.idleToday} of ${c.members} clan members have not used a deck today (count only).</p>${tail}`;

@@ -87,3 +87,14 @@ export function cardImg(name, icons, form = '', cls = 'ci') {
 
 // "Ladder" is Trophy Road; the Path of Legend mode names all contain "Ranked".
 export const modeName = (mode) => (/ladder/i.test(mode || '') ? 'Trophy Road' : /ranked|pathoflegend/i.test(mode || '') ? 'Ranked' : String(mode || '').replace(/_/g, ' '));
+
+// Method notes ("how this is worked out") folded away so the numbers come first.
+export const info = (html, label = 'How this is worked out') => `<details class="info"><summary>${esc(label)}</summary><div class="small muted">${html}</div></details>`;
+// Card name that opens the card's page.
+export const cardLink = (name, inner = null) => `<a class="clink" href="#/card/${encodeURIComponent(name)}">${inner ?? esc(name)}</a>`;
+// Back link for screens reached from another screen.
+export const back = (href, label) => `<a class="back" href="${href}" data-back><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>${esc(label)}</a>`;
+// Sub-tabs inside one bottom tab (e.g. Decks: My decks / Deck lab / Deck check).
+export const subnav = (items, cur) => `<nav class="seg subnav" aria-label="Sections">${items.map(([k, l]) => `<a href="#/${k}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}</nav>`;
+export const MATCHUP_TABS = [['matchups', 'By card'], ['playbook', 'By deck type']];
+export const DECK_TABS = [['decks', 'My decks'], ['decklab', 'Deck lab'], ['deckcheck', 'Deck check']];
