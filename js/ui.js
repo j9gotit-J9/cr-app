@@ -98,3 +98,9 @@ export const back = (href, label) => `<a class="back" href="${href}" data-back><
 export const subnav = (items, cur) => `<nav class="seg subnav" aria-label="Sections">${items.map(([k, l]) => `<a href="#/${k}" class="${k === cur ? 'on' : ''}">${esc(l)}</a>`).join('')}</nav>`;
 export const MATCHUP_TABS = [['matchups', 'By card'], ['playbook', 'By deck type']];
 export const DECK_TABS = [['decks', 'My decks'], ['decklab', 'Deck lab'], ['deckcheck', 'Deck check']];
+// Rows with exactly the same record (cards that always come in the same deck) are shown once, together.
+export function groupSame(rows, rec = (r) => r) {
+  const out = [];
+  for (const r of rows) { const t = rec(r), k = `${t.w}-${t.l}-${t.d ?? 0}-${t.n}`; const g = out.find((x) => x.k === k); if (g) g.items.push(r); else out.push({ k, items: [r] }); }
+  return out;
+}

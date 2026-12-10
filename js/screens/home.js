@@ -2,6 +2,7 @@ import { loadSettings } from '../data.js';
 import { goals } from '../local.js';
 import { progress } from './goals.js';
 import { nextBadge } from './badges.js';
+import { sessionsOf, stopRule } from './sessions.js';
 import { ALL, tileLink } from '../nav.js';
 // Home: today's (or last session's) summary, form, trophies, collection level, top problem.
 import { actionList } from './insights.js';
@@ -35,12 +36,13 @@ const whatsNew = () => { let seen = null; try { seen = localStorage.getItem(WN_K
 
 // Home layout: which sections show and in what order (kept on this phone).
 const LAY_KEY = 'cr-home-v1';
-const SECTIONS = [['today', 'Today'], ['stats', 'Quick stats'], ['form', 'Form'], ['goals', 'Goals'], ['tilt', 'Take-a-break warning'], ['actions', 'Do this next'], ['habit', 'Habit to work on'], ['problem', 'Biggest problem'], ['week', 'This week'], ['damage', 'Tower damage'], ['badge', 'Next badge'], ['jump', 'Shortcuts']];
+const SECTIONS = [['today', 'Today'], ['plan', 'Plan for your next session'], ['stats', 'Quick stats'], ['form', 'Form'], ['goals', 'Goals'], ['tilt', 'Take-a-break warning'], ['actions', 'Do this next'], ['habit', 'Habit to work on'], ['problem', 'Biggest problem'], ['week', 'This week'], ['damage', 'Tower damage'], ['badge', 'Next badge'], ['jump', 'Shortcuts']];
 let EDIT = false;
 function layout() {
   let saved = []; try { saved = JSON.parse(localStorage.getItem(LAY_KEY)) || []; } catch { /* ignore */ }
   const known = saved.filter((x) => SECTIONS.some(([k]) => k === x.k));
-  for (const [k] of SECTIONS) if (!known.some((x) => x.k === k)) known.push({ k, on: true });
+  // a section added in an update goes in its default place, not at the bottom
+  SECTIONS.forEach(([k], i) => { if (!known.some((x) => x.k === k)) known.splice(Math.min(i, known.length), 0, { k, on: true }); });
   return known;
 }
 const saveLayout = (L) => { try { localStorage.setItem(LAY_KEY, JSON.stringify(L)); } catch { /* ignore */ } };
@@ -87,7 +89,19 @@ export function render({ data, source }) {
   const hello = (() => { const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hour12: false }).format(new Date())) % 24; return h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; })();
   const gs = goals(), hb = data.habits?.ready ? data.habits.habits.find((x) => x.key === data.habits.focus) : null, nb = nextBadge(data);
 
+  const plan = (() => {
+    const out = [];
+    const ss = curve.length >= 30 ? sessionsOf(curve) : [], rule = [2, 3, 4].map((n) => stopRule(ss, n)).filter((x) => x.sessions >= 3 && x.saved > 0).sort((a, b) => b.saved - a.saved)[0];
+    if (rule) out.push(['Stop rule', `Stop after <b>${rule.n} losses in a row</b>. It would have kept ${rule.saved} trophies over your saved sessions.`, '#/sessions']);
+    else if (data.timing?.sessionDrop && data.timing.sessionDrop.early.wr - data.timing.sessionDrop.late.wr >= 0.1) out.push(['Session length', `Keep it to about <b>5 games</b>: your win rate falls from ${pct(data.timing.sessionDrop.early.wr)} to ${pct(data.timing.sessionDrop.late.wr)} later in a session.`, '#/timing']);
+    const tb = data.timing?.ready ? data.timing : null;
+    if (tb?.bestBlock && tb.worstBlock && tb.bestBlock[1].wr - tb.worstBlock[1].wr >= 0.1) out.push(['Best time', `You win most in the <b>${esc(tb.bestBlock[0].toLowerCase())}</b> (${pct(tb.bestBlock[1].wr)}) and least in the ${esc(tb.worstBlock[0].toLowerCase())} (${pct(tb.worstBlock[1].wr)}).`, '#/timing']);
+    const worst = (data.playbook?.rows || []).find((r) => r.verdict === 'losing' || r.verdict === 'tough');
+    if (worst) out.push(['Watch out', `<b>${esc(worst.arch)}</b> decks (${pct(worst.wr)}): ${esc((worst.plan.find((p) => !/^Only /.test(p)) || '').split('. ')[0])}.`, `#/playbook/${encodeURIComponent(worst.arch)}`]);
+    return out;
+  })();
   const S = {
+    plan: () => (plan.length ? card('Plan for your next session', plan.map(([k, txt, href]) => `<a class="planrow" href="${href}"><span class="pill acc">${esc(k)}</span><span>${txt}</span></a>`).join('')) : ''),
     today: () => `<section class="card hero"><h2>${esc(label)}</h2>
       <div class="row" style="align-items:flex-end">
         <div><div class="big ${wt.cls}">${t ? record(t) : '–'}</div><div class="muted small">wins–losses</div></div>
@@ -97,7 +111,7 @@ export function render({ data, source }) {
       ${spark(series)}<a class="small" href="#/day/${day}">See ${day === today ? 'today\'s' : 'that day\'s'} games ›</a></section>`,
     stats: () => `<div class="stats three">
       <a class="stat" href="#/projector"><div class="k">Trophies</div><div class="v">${sc.trophies ? sc.trophies.toLocaleString() : '–'}</div><div class="s">${pj ? `${pj.perDay >= 0 ? '+' : ''}${pj.perDay}/day` : '&nbsp;'}</div></a>
-      <a class="stat" href="#/collection"><div class="k">Collection</div><div class="v">${sc.collectionLevel ?? '–'}</div><div class="s">level</div></a>
+      <a class="stat" href="#/collection"><div class="k">Collection</div><div class="v">${sc.collectionLevel?.toLocaleString?.() ?? "–"}</div><div class="s">level</div></a>
       <a class="stat" href="#/matches"><div class="k">Games</div><div class="v">${data.counts.solo}</div><div class="s">analysed</div></a></div>`,
     form: () => card('Form', `<p class="insight" style="margin:0">Last ${plural(recent.length, 'game')} · <b>${esc(streakTxt)}</b></p>${dots(recent)}`),
     goals: () => (gs.length ? card('Goals', `<div class="goalrow">${gs.slice(0, 4).map((g) => { const p = progress(g, curve, tz); return `<a href="#/goals" class="gmini"><span class="ring ${p.done ? 'done' : ''}" style="--p:${p.pct}" data-t="${p.v}/${g.target}"></span><span class="s">${esc({ wins: 'Wins', games: 'Games', streak: 'Streak', trophies: 'Trophies' }[g.kind])} · ${g.period === 'day' ? 'today' : 'week'}</span></a>`; }).join('')}</div>`) : ''),

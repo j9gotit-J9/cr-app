@@ -32,7 +32,7 @@ export function render({ data, arg }) {
       <div class="stat"><div class="k">You play it</div><div class="v">${mine ? plural(mine.n, 'game') : '–'}</div><div class="s">${mine && total ? `${pct(mine.n / total)} of your games` : 'not in your decks'}</div></div>
       <div class="stat"><div class="k">Opponents bring it</div><div class="v">${meta ? pct(meta.share) : vs && total ? pct(vs.n / total) : '–'}</div><div class="s">${meta ? `of decks you face · ${esc(meta.trend)}` : vs ? `of your games (${vs.n})` : 'not seen yet'}</div></div>
     </div>
-    ${card('Results', line('When you play it', mine, mine && typeof mine.vsOverall === 'number' ? ` · ${mine.vsOverall >= 0 ? '+' : ''}${Math.round(mine.vsOverall * 100)} pts vs your overall` : '') + line('When they play it', vs))}
+    ${card('Results', (mine ? line('When you play it', mine, mine && typeof mine.vsOverall === 'number' ? ` · ${mine.vsOverall >= 0 ? '+' : ''}${Math.round(mine.vsOverall * 100)} pts vs your overall` : '') : '') + line('When they play it', vs))}
     ${lvl ? card('Level', `<div class="kv"><span>Your level</span><b>${lvl.level}${lvl.maxed ? ' (max)' : ''}</b></div>${lvl.oppN ? `<div class="kv"><span>Opponent copies you out-level</span><b>${pct(lvl.pct)} of ${lvl.oppN}</b></div>` : ''}${!lvl.maxed && lvl.need ? `<div class="kv"><span>Cards toward next level</span><b>${lvl.have} / ${lvl.need}</b></div>` : ''}`) : ''}
     ${decks.length ? card('Your decks with it', decks.map((d) => `<div class="kv"><span>${esc(d.archetype)}</span><span>${record(d)} · ${pct(d.wr)} <span class="muted">(${d.n})</span></span></div>`).join('')) : ''}
     ${card('Recent games with it', recent(withIt))}${card('Recent games against it', recent(vsIt))}

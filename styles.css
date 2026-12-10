@@ -3,7 +3,7 @@
    semantic good/bad/warn colours that are always paired with words. Numbers are tabular so columns line up. */
 :root {
   --bg: #070b11; --bg2: #0b1119; --card: #0f1720; --card2: #15202b; --well: #0a1017;
-  --line: #1c2834; --line2: #2a3a4b; --text: #eef3f8; --muted: #8d9db0; --faint: #5d6c7c;
+  --line: #1c2834; --line2: #2a3a4b; --text: #eef3f8; --muted: #93a3b6; --faint: #6c7b8d;
   --accent: #4cc2ff; --accent2: #2f8cff; --accent-ink: #04121c; --accent-soft: rgba(76, 194, 255, .13);
   --good: #34d399; --bad: #ff6b7a; --warn: #fbbf24;
   --good-soft: rgba(52, 211, 153, .13); --bad-soft: rgba(255, 107, 122, .13); --warn-soft: rgba(251, 191, 36, .13);
@@ -145,7 +145,7 @@ svg.spark { width: 100%; height: 72px; display: block; margin-top: 8px; }
 
 /* ---- navigation ---- */
 #tabs { position: fixed; left: 10px; right: 10px; bottom: calc(env(safe-area-inset-bottom) + 8px); display: flex; background: rgba(15, 23, 32, .86); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); border: 1px solid var(--line2); border-radius: 22px; z-index: 10; max-width: 500px; margin: 0 auto; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
-#tabs a { flex: 1; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); text-decoration: none; font-size: 10.5px; font-weight: 650; border-radius: 18px; transition: color .15s; }
+#tabs a { flex: 1; min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); text-decoration: none; font-size: 11px; font-weight: 650; border-radius: 18px; transition: color .15s; }
 #tabs svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
 #tabs a.on { color: var(--accent); } #tabs a.on svg { transform: translateY(-1px) scale(1.08); }
 #tabs a.on span { color: var(--text); }
@@ -253,3 +253,10 @@ input[type=search] { -webkit-appearance: none; appearance: none; width: 100%; mi
 .pbp.me .who { color: var(--accent); } .pbp.opp .who { color: var(--bad); }
 .pbp .co { min-width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; font-size: 12px; font-weight: 800; color: #f0c4ff; background: rgba(200, 80, 255, .18); }
 .pbp.hp .tx, .pbp.down .tx { font-weight: 700; color: var(--warn); } .pbp.down .tx { color: var(--bad); } .pbp i { color: var(--warn); font-style: normal; font-weight: 800; }
+#newver { position: fixed; left: 14px; right: 14px; top: calc(env(safe-area-inset-top) + 10px); z-index: 40; max-width: 492px; margin: 0 auto; min-height: 48px; font-size: 14.5px; box-shadow: 0 10px 30px rgba(0, 0, 0, .55); }
+.planrow { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); color: var(--text); text-decoration: none; font-size: 14.5px; line-height: 1.4; }
+.planrow:first-of-type { border-top: 0; padding-top: 2px; } .planrow .pill { flex: none; min-width: 96px; justify-content: center; margin-top: 1px; }
+:root[data-text="large"] body { font-size: 18px; }
+:root[data-text="large"] #app { zoom: 1.1; }
+.nm.grp { display: inline; line-height: 1.35; } .crow .top .nm.grp { flex: 1; min-width: 0; }
+.grid > * { min-width: 0; overflow-wrap: anywhere; }

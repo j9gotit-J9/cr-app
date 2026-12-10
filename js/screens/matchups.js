@@ -1,5 +1,5 @@
 // Matchups: counter ladder, deck-type table, heatmap of my deck type vs theirs, evo/hero, card search.
-import { card, esc, pct, range, record, rangeBar, heat, notEnough, cardImg, plural, subnav, MATCHUP_TABS, cardLink } from '../ui.js';
+import { card, esc, pct, range, record, rangeBar, heat, notEnough, cardImg, plural, subnav, MATCHUP_TABS, cardLink, groupSame } from '../ui.js';
 import { allNotes, getNote, setNote, keyFor, labelFor } from '../notes.js';
 
 let TARGETS = [];
@@ -8,6 +8,11 @@ const savedList = () => { const n = allNotes(); const ks = Object.keys(n); retur
 let all = {};
 let ICONS = {};
 
+function crowMany(names, t, label) {
+  if (names.length === 1) return crow(names[0], t, label);
+  const html = crow(names[0], t, label).replace(/<b class="nm">[\s\S]*?<\/b>/, `<b class="nm grp">${names.map((n) => cardLink(n, esc(n))).join('<span class="muted"> + </span>')}</b>`);
+  return html.replace('</div>', `</div><p class="muted small" style="margin:2px 0 0">Always seen together, so their records are the same.</p>`);
+}
 function crow(name, t, label, isCard = true) {
   const cls = label === 'hard counter' ? 'bad' : label === 'early warning' || label === 'leaning against me' ? 'warn' : '';
   return `<div class="crow"><div class="top"><b class="nm">${isCard ? cardLink(name, `${cardImg(name, ICONS)}${esc(name)}`) : esc(name)}</b><span class="small">${record(t)} · ${pct(t.wr)} <span class="muted">(${plural(t.n, 'game')})</span></span></div>${rangeBar(t)}<div class="small ${cls}">${label ? esc(label) + ' · ' : ''}<span class="muted">range ${range(t)}</span></div></div>`;
@@ -44,9 +49,9 @@ export function render({ data }) {
   return `<h1>Matchups</h1>${subnav(MATCHUP_TABS, 'matchups')}
     <p class="muted small">Which opponent cards beat you, from ${m.sample} ${esc(data.scope?.name ?? '')} games. Bars show the plausible range; the dot is what you actually got.</p>
     ${card('Worst matchups by card', worst.length
-      ? `<p class="insight">${flagged.length ? `Cards are ranked by how clearly bad they are for you, not by raw win rate. Needs ${m.minRankGames}+ games.` : 'Nothing is clearly a problem yet. These are just your three lowest.'}</p>${worst.map((r) => crow(r.name, r, r.label)).join('')}<p class="muted small">${esc(m.note)}</p>`
+      ? `<p class="insight">${flagged.length ? `Cards are ranked by how clearly bad they are for you, not by raw win rate. Needs ${m.minRankGames}+ games.` : 'Nothing is clearly a problem yet. These are just your three lowest.'}</p>${groupSame(worst).map((g) => crowMany(g.items.map((r) => r.name), g.items[0], g.items[0].label)).join('')}<p class="muted small">${esc(m.note)}</p>`
       : notEnough('a ranked list of cards (each card needs ' + m.minRankGames + '+ games)'))}
-    ${card('Cards you beat', best.length ? best.map(([n, t]) => crow(n, t, '')).join('') : notEnough('best matchups'))}
+    ${card('Cards you beat', best.length ? groupSame(best, ([, t]) => t).map((g) => crowMany(g.items.map(([n]) => n), g.items[0][1], '')).join('') : notEnough('best matchups'))}
     ${card('Evo and Hero opponents', evo.map(([n, t]) => crow(n, t, t.n < 8 ? 'not enough data yet' : '', false)).join('') + (m.evoCounters.length ? `<h2 style="margin-top:12px">Specific forms</h2>${m.evoCounters.slice(0, 5).map((r) => crow(r.name, r, r.label, false)).join('')}` : ''))}
     ${card('My notes', `<p class="insight">Write what works against a deck type or card. Notes stay on this phone only.</p><select id="note-target" class="sel"><option value="">Choose a deck type or card…</option>${TARGETS.map((k) => `<option value="${esc(k)}">${esc(labelFor(k))}</option>`).join('')}</select><textarea id="note-text" class="sel" rows="3" maxlength="600" placeholder="e.g. Save the Log for Goblin Barrel" style="display:none"></textarea><p id="note-state" class="muted small"></p><div id="note-list">${savedList()}</div>`)}
     ${card('Look up a card', `<input id="q" class="search" type="text" placeholder="Type a card name" autocapitalize="off" autocorrect="off"><div id="qres">${searchRows('')}</div>`)}`;

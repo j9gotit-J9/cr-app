@@ -128,7 +128,22 @@ document.getElementById('tabs')?.addEventListener('click', (e) => { const a = e.
   document.addEventListener('touchend', () => { if (y0 !== null && pulled > 110) update({ manual: true }); y0 = null; tip.classList.remove('on'); tip.style.transform = ''; }, { passive: true });
 })();
 app.addEventListener('click', async (e) => { if (e.target.closest('#retry')) { app.innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'; await reload(); } });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// App version: bumped with every release (version.json on the site says what is live).
+export const APP_VERSION = '2026-12-10a';
+let SWREG = null;
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then((r) => { SWREG = r; }).catch(() => {});
+// When you come back to the app, check whether a newer version is live and offer a one-tap reload.
+async function checkVersion() {
+  try {
+    const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' }); if (!r.ok) return;
+    const { v } = await r.json(); if (!v || v === APP_VERSION || document.getElementById('newver')) return;
+    SWREG?.update?.();
+    const b = document.createElement('button'); b.id = 'newver'; b.type = 'button'; b.textContent = 'A new version of the app is ready · Tap to reload';
+    b.addEventListener('click', () => location.reload()); document.body.appendChild(b);
+  } catch { /* offline */ }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
+setTimeout(checkVersion, 4000);
 // Ask for fresh data when the app opens or returns to the front (at most every 20 minutes).
 const auto = () => { if (due()) update({ manual: false }); };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') auto(); });
