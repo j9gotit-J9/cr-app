@@ -1,9 +1,10 @@
 // Watches a recording on the phone itself (nothing is uploaded). The video plays fast and muted on screen while
-// each new frame is sampled: both elixir bars about 5 times a second, the four tower HP numbers twice a second.
+// each new frame is sampled: both elixir bars and both Next cards about 5 times a second, the four tower HP numbers
+// twice a second.
 // Falls back to stepping through the video when the browser cannot report frames during playback.
 import { REF_W, ELIX_Y, elixirFromBand } from './bars.js';
 import { NUM_X, NUM_Y, readHp } from './digits.js';
-import { nextBox, fingerprint, GW, GH } from './hands.js';
+import { WIN, winSize, toGrey, tracker } from './cardart.js';
 
 const TOWERS = ['opp_left', 'opp_right', 'me_left', 'me_right'];
 const waitFor = (el, ev, ms = 0) => new Promise((res, rej) => {
@@ -28,28 +29,30 @@ export async function openVideo(file, v) {
 
 function reader(video) {
   const W = video.videoWidth, s = W / REF_W;
-  const strips = [
-    ...['opp', 'me'].map((side) => ({ key: side, x: 0, y: Math.round(ELIX_Y[side] * s) - 2, w: W, h: 5 })),
-    ...TOWERS.map((k) => { const side = k.split('_')[0]; const x0 = Math.floor(NUM_X[k][0] * s), x1 = Math.floor(NUM_X[k][1] * s), y0 = Math.floor(NUM_Y[side][0] * s), y1 = Math.floor(NUM_Y[side][1] * s); return { key: k, side, x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; }),
+  // Everything the lab reads is copied into one small "atlas" canvas (the browser crops and shrinks on the graphics
+  // chip), then read back ONCE per frame. WHY: on iPhone each read-back of a video frame is slow; the old reader did
+  // eight of them per frame, which capped the speed at about 3x.
+  const nw = Object.fromEntries(['opp', 'me'].map((side) => [side, winSize(side)]));
+  const parts = [
+    ...['opp', 'me'].map((side) => ({ key: side, kind: 'elix', sx: 0, sy: Math.round(ELIX_Y[side] * s) - 2, sw: W, sh: 5, w: W, h: 5 })),
+    ...['opp', 'me'].map((side) => { const [x0, x1, y0, y1] = WIN[side], [ww, hh] = nw[side]; return { key: side, kind: 'next', sx: x0 * s, sy: y0 * s, sw: (x1 - x0) * s, sh: (y1 - y0) * s, w: 2 * ww, h: 2 * hh }; }),
+    ...TOWERS.map((k) => { const side = k.split('_')[0]; const x0 = Math.floor(NUM_X[k][0] * s), x1 = Math.floor(NUM_X[k][1] * s), y0 = Math.floor(NUM_Y[side][0] * s), y1 = Math.floor(NUM_Y[side][1] * s); return { key: k, side, kind: 'hp', sx: x0, sy: y0, sw: x1 - x0, sh: y1 - y0, w: x1 - x0, h: y1 - y0 }; }),
   ];
-  let oy = 0; for (const st of strips) { st.oy = oy; oy += st.h; }
+  let oy = 0; for (const p of parts) { p.oy = oy; oy += p.h; }
+  const hpFrom = parts.find((p) => p.kind === 'hp').oy;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = oy;
-  const ctx = cv.getContext('2d', { willReadFrequently: true });
-  // the two "Next" cards, shrunk straight to fingerprint size by the browser
-  const nc = document.createElement('canvas'); nc.width = GW * 2; nc.height = GH;
-  const nctx = nc.getContext('2d', { willReadFrequently: true }); nctx.imageSmoothingEnabled = true; nctx.imageSmoothingQuality = 'high';
-  const boxes = ['opp', 'me'].map((side) => nextBox(side).map((v) => v * s));
-  const nexts = () => {
-    boxes.forEach(([x0, y0, x1, y1], i) => nctx.drawImage(video, x0, y0, x1 - x0, y1 - y0, i * GW, 0, GW, GH));
-    const d = nctx.getImageData(0, 0, GW * 2, GH).data, pick = (i) => { const px = new Uint8ClampedArray(GW * GH * 4); for (let y = 0; y < GH; y++) for (let x = 0; x < GW; x++) for (let c = 0; c < 4; c++) px[(y * GW + x) * 4 + c] = d[(y * GW * 2 + i * GW + x) * 4 + c]; return fingerprint(px, 4, false); };
-    return { opp: pick(0), me: pick(1) };
-  };
+  const ctx = cv.getContext('2d', { alpha: false }); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  const rows = (d, p) => { if (p.w === W) return d.subarray(p.oy * W * 4, (p.oy + p.h) * W * 4); const o = new Uint8ClampedArray(p.w * p.h * 4); for (let y = 0; y < p.h; y++) o.set(d.subarray(((p.oy + y) * W) * 4, ((p.oy + y) * W + p.w) * 4), y * p.w * 4); return o; };
   return function read(withHp) {
-    for (const st of strips) if (st.key.length <= 3 || withHp) ctx.drawImage(video, st.x, st.y, st.w, st.h, 0, st.oy, st.w, st.h);
-    const out = { hp: {}, next: nexts() };
-    for (const st of strips) {
-      if (st.key.length <= 3) { out[st.key] = elixirFromBand(ctx.getImageData(0, st.oy, st.w, st.h).data, st.w, st.h, s); continue; }
-      if (withHp) out.hp[st.key] = readHp(ctx.getImageData(0, st.oy, st.w, st.h).data, st.w, st.h, s, st.side);
+    const use = parts.filter((p) => p.kind !== 'hp' || withHp);
+    for (const p of use) ctx.drawImage(video, p.sx, p.sy, p.sw, p.sh, 0, p.oy, p.w, p.h);
+    const d = ctx.getImageData(0, 0, W, withHp ? oy : hpFrom).data;
+    const out = { hp: {}, next: {} };
+    for (const p of use) {
+      const px = rows(d, p);
+      if (p.kind === 'elix') out[p.key] = elixirFromBand(px, p.w, p.h, s);
+      else if (p.kind === 'next') out.next[p.key] = toGrey(px, p.w, p.h);
+      else out.hp[p.key] = readHp(px, p.w, p.h, s, p.side);
     }
     return out;
   };
@@ -58,13 +61,14 @@ function reader(video) {
 /** -> { t[], me[], opp[], hp: { opp_left: [{ t, v }] ... }, duration } */
 export async function analyze(video, { onProgress = () => {}, cancel = () => false, rate = 8, maxRate = 16, adapt = true, forceSeek = false } = {}) {
   const read = reader(video), dur = video.duration;
-  const out = { t: [], me: [], opp: [], hp: Object.fromEntries(TOWERS.map((k) => [k, []])), hands: { t: [], me: [], opp: [] }, duration: dur };
+  const out = { t: [], me: [], opp: [], hp: Object.fromEntries(TOWERS.map((k) => [k, []])), duration: dur };
+  const tr = { opp: tracker('opp'), me: tracker('me') };
   let lastE = -1, lastH = -1;
   const sample = (t) => {
     if (t - lastE < 0.18) return;
     const withHp = t - lastH >= 0.45; const r = read(withHp);
     out.t.push(t); out.me.push(r.me); out.opp.push(r.opp); lastE = t;
-    out.hands.t.push(t); out.hands.me.push([null, null, null, null, r.next.me]); out.hands.opp.push([null, null, null, null, r.next.opp]);
+    tr.opp.push(t, r.next.opp); tr.me.push(t, r.next.me);
     if (withHp) { lastH = t; for (const k of TOWERS) out.hp[k].push({ t, v: r.hp[k] ?? null }); }
   };
   const seekMode = async (from) => {
@@ -75,7 +79,8 @@ export async function analyze(video, { onProgress = () => {}, cancel = () => fal
       sample(t); if (out.t.length % 10 === 0) { onProgress(t / dur); await new Promise((r) => setTimeout(r, 0)); }
     }
   };
-  if (forceSeek || !('requestVideoFrameCallback' in HTMLVideoElement.prototype)) { await seekMode(0); onProgress(1); return out; }
+  const finish = () => { out.next = { opp: tr.opp.states(), me: tr.me.states() }; onProgress(1); return out; };
+  if (forceSeek || !('requestVideoFrameCallback' in HTMLVideoElement.prototype)) { await seekMode(0); return finish(); }
   // fast path: play the video quickly and sample every frame the browser shows. The speed adapts: it rises while
   // there are plenty of frames per second of video, and falls if the phone cannot keep up (elixir needs ~3.5 reads
   // per second of video to stay accurate; 5+ is comfortable).
@@ -110,6 +115,5 @@ export async function analyze(video, { onProgress = () => {}, cancel = () => fal
   // the phone stopped delivering frames (or refused to play): finish the rest by stepping
   const reached = out.t.length ? out.t[out.t.length - 1] : 0;
   if (stalled || reached < dur - 1) await seekMode(reached + 0.2);
-  onProgress(1);
-  return out;
+  return finish();
 }

@@ -107,3 +107,45 @@ export function printFromImage(rgba, w, h) {
 /** Compact storage: fingerprint <-> base64 of signed bytes. */
 export const packPrint = (fp) => { const b = new Int8Array(fp.length); for (let i = 0; i < fp.length; i++) b[i] = Math.max(-127, Math.min(127, Math.round(fp[i] * 1270))); let s = ''; for (const x of new Uint8Array(b.buffer)) s += String.fromCharCode(x); return (typeof btoa === 'function' ? btoa(s) : Buffer.from(s, 'binary').toString('base64')); };
 export const unpackPrint = (str) => { const bin = typeof atob === 'function' ? atob(str) : Buffer.from(str, 'base64').toString('binary'); const b = new Int8Array(bin.length); for (let i = 0; i < bin.length; i++) b[i] = (bin.charCodeAt(i) << 24) >> 24; let ss = 0; const f = new Float32Array(b.length); for (let i = 0; i < b.length; i++) { f[i] = b[i]; ss += f[i] * f[i]; } const k = ss ? 1 / Math.sqrt(ss) : 0; for (let i = 0; i < f.length; i++) f[i] *= k; return f; };
+
+// ---- Card art templates (v2): the official picture, shrunk to CARD_W px wide, brightness only, art area only.
+// Matched by sliding over the video's Next card (normalised correlation), so small offsets, glow and greying do not
+// matter. The same function makes the template in the collector and could make it in the app.
+export const CARD_W = 40;
+const lumaOf = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
+/** Area-average resize of a grey image (Float32Array, w x h) to tw x th. */
+export function shrink(src, w, h, tw, th, x0 = 0, y0 = 0, cw = w, ch = h) {
+  const out = new Float32Array(tw * th), fx = cw / tw, fy = ch / th;
+  for (let ty = 0; ty < th; ty++) {
+    const sy0 = y0 + ty * fy, sy1 = sy0 + fy;
+    for (let tx = 0; tx < tw; tx++) {
+      const sx0 = x0 + tx * fx, sx1 = sx0 + fx; let s = 0, a = 0;
+      for (let y = Math.floor(sy0); y < Math.ceil(sy1); y++) {
+        if (y < 0 || y >= h) continue; const wy = Math.min(sy1, y + 1) - Math.max(sy0, y); if (wy <= 0) continue;
+        for (let x = Math.floor(sx0); x < Math.ceil(sx1); x++) {
+          if (x < 0 || x >= w) continue; const wx = Math.min(sx1, x + 1) - Math.max(sx0, x); if (wx <= 0) continue;
+          s += src[y * w + x] * wx * wy; a += wx * wy;
+        }
+      }
+      out[ty * tw + tx] = a ? s / a : 0;
+    }
+  }
+  return out;
+}
+/** Official card image (RGBA) -> { w, h, g } template of its art (inner 10-90% width, 8-62% height) at CARD_W. */
+export function artTemplate(rgba, w, h) {
+  let x0 = w, x1 = -1, y0 = h, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (rgba[(y * w + x) * 4 + 3] > 128) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < x0) return null;
+  const grey = new Float32Array(w * h); for (let i = 0; i < w * h; i++) grey[i] = lumaOf(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]);
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1, H = Math.round((CARD_W * ch) / cw);
+  const card = shrink(grey, w, h, CARD_W, H, x0, y0, cw, ch);
+  const ax0 = Math.round(0.1 * CARD_W), ax1 = Math.round(0.9 * CARD_W), ay0 = Math.round(0.08 * H), ay1 = Math.round(0.62 * H);
+  const tw = ax1 - ax0, th = ay1 - ay0, g = new Uint8Array(tw * th);
+  for (let y = 0; y < th; y++) for (let x = 0; x < tw; x++) g[y * tw + x] = Math.round(card[(y + ay0) * CARD_W + x + ax0]);
+  return { w: tw, h: th, g };
+}
+const toB64 = (u8) => { let s = ''; for (const x of u8) s += String.fromCharCode(x); return typeof btoa === 'function' ? btoa(s) : Buffer.from(s, 'binary').toString('base64'); };
+const fromB64 = (str) => { const bin = typeof atob === 'function' ? atob(str) : Buffer.from(str, 'base64').toString('binary'); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+export const packArt = (t) => `${t.w}x${t.h}:${toB64(t.g)}`;
+export const unpackArt = (s) => { const [d, b] = s.split(':'); const [w, h] = d.split('x').map(Number); return { w, h, g: fromB64(b) }; };

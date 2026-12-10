@@ -91,8 +91,20 @@ export function timeline(me, opp, times) {
   for (let i = 0; i + 5 < mine.length; i++) { const g = mine.slice(i + 1, i + 6).map((x, j) => x - mine[i + j]); if (g.filter((x) => x < 1.8).length >= 4) { double = mine[i]; break; } }
   // the result screen appears a moment after the buzzer: snap to 0:00 when the bars stop within 4 s of it
   if (double !== null && end - (double + 60) > 0 && end - (double + 60) < 4) end = double + 60;
+  // Overtime counts DOWN like the game's own clock. Its last minute is triple elixir (the beat drops to a third),
+  // which pins how long overtime is (2:00 in the recordings so far); without that, assume 2:00.
+  let ot = 120, triple = null;
+  if (double !== null && end > double + 62) {
+    const after = [...ticksOf(lm), ...ticksOf(lo)].filter((t) => t > double + 61 && t < end).sort((a, b) => a - b);
+    for (let i = 0; i + 4 < after.length; i++) { const g = after.slice(i + 1, i + 5).map((x, j) => x - after[i + j]).filter((x) => x > 0.3); if (g.length >= 3 && g.every((x) => x < 1.15)) { triple = after[i]; break; } }
+    if (triple !== null) { const len = Math.round((triple - (double + 60) + 60) / 60) * 60; if (len >= 60 && len <= 180) ot = len; }
+    // overtime ran out (no crown in it): snap the end to the buzzer like regular time
+    const otEnd = double + 60 + ot;
+    if (end - otEnd > 0 && end - otEnd < 4) end = otEnd;
+  }
   // without a double-elixir switch (early knockout), assume the recording starts about 5.6 s into the game
   const clockAt = (t) => (double !== null ? 60 - (t - double) : 180 - 5.6 - (t - start));
-  return { start, end, double, clockAt, ticks: tk.length };
+  const overtimeEnded = double !== null && Math.abs(end - (double + 60 + ot)) < 1.5;   // overtime ran out: the tiebreaker decided it
+  return { start, end, double, triple, ot, overtimeEnded, clockAt, ticks: tk.length };
 }
-export const clockText = (s0) => { const secsLeft = Math.round(s0); return (secsLeft < 0 ? `OT ${Math.floor(-secsLeft / 60)}:${String(Math.floor(-secsLeft % 60)).padStart(2, '0')}` : `${Math.floor(secsLeft / 60)}:${String(Math.floor(secsLeft % 60)).padStart(2, '0')}`); };
+export const clockText = (s0, ot = 120) => { const secsLeft = Math.round(s0); const left = Math.max(0, ot + secsLeft); return (secsLeft < 0 ? `OT ${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : `${Math.floor(secsLeft / 60)}:${String(Math.floor(secsLeft % 60)).padStart(2, '0')}`); };

@@ -5,6 +5,7 @@ import { detectPlays, splitCombined, timeline, levels, ticksOf, clockText } from
 import { decodePlays } from './decode.js';
 import { classifyDeck } from '../archetype.js';
 import { nextChanges, identify, nameGroups } from './hands.js';
+import { labelStates, nextSequence, namePlays, deckTemplates } from './cardart.js';
 
 const norm = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 export const CHAMPIONS = new Set(['archerqueen', 'goldenknight', 'skeletonking', 'mightyminer', 'monk', 'littleprince', 'goblinstein', 'bossbandit']);
@@ -44,7 +45,7 @@ const lostIn = (hp, side, a, b) => Object.entries(hp).filter(([k, v]) => v && k.
 const downIn = (hp, side, a, b) => Object.entries(hp).filter(([k, v]) => v && k.startsWith(side)).flatMap(([k, v]) => v.drops.filter((d) => d.destroyed && d.t >= a && d.t <= b).map(() => k));
 const towerHit = (hp, side, a, b) => { let best = null; for (const [k, v] of Object.entries(hp)) if (v && k.startsWith(side)) { const l = v.drops.filter((d) => d.t >= a && d.t <= b).reduce((x, d) => x + d.from - d.to, 0); if (l && (!best || l > best.l)) best = { k, l, from: v.drops.find((d) => d.t >= a && d.t <= b).from, to: [...v.drops.filter((d) => d.t >= a && d.t <= b)].pop().to }; } return best; };
 
-export function buildStory(an, decks = null, prints = {}) {
+export function buildStory(an, decks = null, prints = {}, art = null) {
   const tl = timeline(an.me, an.opp, an.t);
   const lv = { me: levels(an.me, an.t), opp: levels(an.opp, an.t) };
   const sides = {};
@@ -57,8 +58,20 @@ export function buildStory(an, decks = null, prints = {}) {
     const alts = (cost) => (deck ? deck.filter((c) => c.cost === cost).map((c) => c.name) : []);
     plays = plays.map((p, i) => ({ ...p, side, card: named[i].sure >= 0.75 ? named[i].card : null, guess: named[i].card, sure: named[i].sure, other: named[i].kind === 'other', alts: alts(p.cost), by: 'cycle' }));
     // what the video showed: the card art that comes round in "Next" three plays later
-    let groups = null;
-    if (an.hands?.[side]?.length) {
+    let groups = null, seq = null;
+    if (deck && art && an.next?.[side]?.length) {
+      // v2: the official card pictures matched against what Next showed
+      const labels = labelStates(an.next[side], side, deckTemplates(deck, art));
+      seq = nextSequence(labels.filter((l) => l.t0 >= tl.start - 1 && l.t0 <= tl.end + 1));
+      plays = namePlays(plays, seq, deck);
+      // elixir spent while Next did not change at all: an ability (Hero or Champion), not a card
+      // (a Hero shows in its Hero picture every time it comes round; one look-alike picture is not enough)
+      const forms = {}; for (const l of labels) if (l.name) { const f = (forms[l.name] ||= { h: 0, n: 0 }); if (l.form === 'h') f.h++; else f.n++; }
+      const heroes = new Set(Object.entries(forms).filter(([, f]) => f.h >= 2 && f.h >= 2 * f.n).map(([n]) => n));
+      for (const c of deck) if (CHAMPIONS.has(norm(c.name))) heroes.add(c.name);
+      const starts = an.next[side].map((x) => x.t0);
+      if (heroes.size) plays = plays.map((p) => (p.by !== 'art' && !starts.some((t) => Math.abs(t - p.t) <= 1.2) ? { ...p, other: true, card: null, guess: null, ability: heroes.size === 1 ? [...heroes][0] : null } : p));
+    } else if (an.hands?.[side]?.length) {
       const id = identify(plays, nextChanges(an.hands, side, tl.start - 1).filter((c) => c.t <= tl.end + 1));
       groups = id.groups;
       const names = deck ? nameGroups(id.plays, id.groups, deck, prints) : {};
@@ -75,14 +88,25 @@ export function buildStory(an, decks = null, prints = {}) {
     // elixir wasted at the cap: time spent at 10 divided by the beat
     const tk = ticksOf(lv[side]), P = tk.length > 3 ? median(tk.slice(1).map((x, j) => x - tk[j]).filter((g) => g < 3.2)) : 2.8;
     const leaks = lv[side].filter((s) => s.v === 10 && s.a >= tl.start && s.a <= tl.end).map((s) => ({ t: s.a, secs: s.b - s.a, wasted: Math.floor((s.b - s.a) / (s.a > (tl.double ?? Infinity) ? P / 2 : P)) })).filter((x) => x.wasted >= 1);
-    sides[side] = { deck, plays, groups, win, leaks, wasted: leaks.reduce((a, x) => a + x.wasted, 0) };
+    sides[side] = { deck, plays, groups, seq, win, leaks, wasted: leaks.reduce((a, x) => a + x.wasted, 0) };
   }
   const hp = Object.fromEntries(Object.entries(an.hp || {}).map(([k, r]) => [k, cleanHp(r, tl.end)]));
+  // Overtime ran out with crowns level: the game destroys the single lowest tower on the field (the tiebreaker).
+  // The video ends before that tower's number disappears, so mark it here.
+  let tiebreak = null;
+  if (tl.overtimeEnded) {
+    const standing = Object.entries(hp).filter(([, v]) => v && !v.destroyed && v.end > 0).sort((a, b) => a[1].end - b[1].end);
+    if (standing.length >= 2 && standing[0][1].end < standing[1][1].end) {
+      const [k, v] = standing[0];
+      hp[k] = { ...v, destroyed: true, tiebreak: true, drops: [...v.drops, { t: tl.end, from: v.end, to: 0, destroyed: true, tiebreak: true }] };
+      tiebreak = { k, hp: v.end, t: tl.end, winner: k.startsWith('opp') ? 'me' : 'opp' };
+    }
+  }
   const label = (p) => (p.card || (p.alts.length >= 2 && p.alts.length <= 3 ? p.alts.join(' or ') : p.alts.length === 1 ? p.alts[0] : `a ${p.cost}-elixir card`));
   const short = (p) => (p.card || (p.alts.length === 2 ? p.alts.join(' or ') : `a ${p.cost}-elixir card`));
   const isWin = (p) => p.guess && sides[p.side].win.has(norm(p.guess)) && p.sure >= 0.5;
 
-  const clock = (t) => clockText(tl.clockAt(t));
+  const clock = (t) => clockText(tl.clockAt(t), tl.ot);
   const playsOf = (side, a, b) => sides[side].plays.filter((x) => x.t >= a && x.t <= b && !x.other);
 
   // 1. Damage bursts: drops on one side's towers less than 4 s apart belong together.
@@ -130,6 +154,6 @@ export function buildStory(an, decks = null, prints = {}) {
         reaction: answer.length ? Math.max(0, answer[0].t - w.t) : null, foeElixir: elixirAt(lv[foe], w.t - 0.3), ownElixir: elixirAt(lv[side], w.t - 0.3), clock: clock(w.t) });
     }
   }
-  return { tl, lv, sides, hp, attacks, stopped, bursts, label, short, clock, named: !!(sides.me.deck || sides.opp.deck) };
+  return { tl, lv, sides, hp, attacks, stopped, bursts, tiebreak, label, short, clock, named: !!(sides.me.deck || sides.opp.deck) };
 }
 const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 2.8; };

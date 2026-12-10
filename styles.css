@@ -176,11 +176,14 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
 /* ---- replay lab ---- */
-#lab-over { position: absolute; inset: 0; display: flex; align-items: flex-end; }
-#lab-over[hidden] { display: none; }
-#lab-over.lab-pass { pointer-events: none; }
-.lab-cap { width: 100%; margin: 8px; padding: 13px 15px; border-radius: 14px; background: rgba(6, 10, 15, .9); border: 1px solid var(--line2); font-size: 17px; font-weight: 600; line-height: 1.35; backdrop-filter: blur(8px); }
-.lab-tap { margin-top: 6px; font-size: 13px; font-weight: 500; color: var(--accent); }
+#lab-cc { margin-top: 10px; }
+#lab-cc[hidden] { display: none; }
+.lab-cap { min-height: 4.2em; padding: 12px 14px; border-radius: 14px; background: var(--card2, rgba(255,255,255,.04)); border: 1px solid var(--line2); font-size: 16px; font-weight: 600; line-height: 1.35; }
+.lab-cap.hold { border-color: var(--accent); }
+.lab-cap.quiet { font-weight: 500; font-size: 14px; color: var(--muted); }
+.lab-ctl { display: flex; gap: 8px; margin-top: 8px; }
+.lab-ctl button { flex: 1; min-height: 46px; width: auto; }
+.lab-ctl .lab-go { flex: 2; }
 .lab-m { display: block; width: 100%; font-weight: 500; }
 
 /* ===== round 2 ===== */
