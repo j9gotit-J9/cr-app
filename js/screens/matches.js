@@ -44,7 +44,7 @@ function notesCard(m) {
   const n = getLabNote(m.t); if (!n || !n.moments?.length) return '';
   const items = n.moments.map((x) => {
     const lesson = x.captions?.length ? x.captions[x.captions.length - 1].text : '';
-    return `<div style="margin:0 0 12px"><span class="pill ${x.tone}">${esc(mmss(x.hit))}</span> <b>${esc(x.title)}</b><div class="muted small" style="margin-top:4px">${esc(lesson)}</div></div>`;
+    return `<div style="margin:0 0 12px"><span class="pill ${x.tone}">${esc(x.clock || mmss(x.hit))}</span> <b>${esc(x.title)}</b><div class="muted small" style="margin-top:4px">${esc(lesson)}</div></div>`;
   }).join('');
   return card('Replay notes', `${items}<p class="muted small" style="margin:0">From the video you analysed in the Replay lab. Saved on this phone only; the video is not kept.</p>`);
 }

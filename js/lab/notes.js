@@ -9,7 +9,7 @@ export const hasNote = (matchT) => !!read()[matchT];
 export const deleteNote = (matchT) => { const o = read(); delete o[matchT]; return write(o); };
 export function saveNote(matchT, moments, duration) {
   const o = read();
-  o[matchT] = { saved: new Date().toISOString(), duration: Math.round(duration || 0), moments: moments.map((m) => ({ kind: m.kind, side: m.side, tone: m.tone, start: +m.start.toFixed(1), hit: +m.hit.toFixed(1), end: +m.end.toFixed(1), title: m.title, captions: m.captions.map((c) => ({ at: +c.at.toFixed(1), text: c.text })) })) };
+  o[matchT] = { v: 2, saved: new Date().toISOString(), duration: Math.round(duration || 0), moments: moments.map((m) => ({ kind: m.kind, side: m.side, tone: m.tone, clock: m.clock || null, start: +m.start.toFixed(1), hit: +m.hit.toFixed(1), end: +m.end.toFixed(1), title: m.title, captions: m.captions.map((c) => ({ at: +c.at.toFixed(1), text: c.text })) })) };
   const keys = Object.keys(o).sort((a, b) => (o[a].saved < o[b].saved ? 1 : -1));
   for (const k of keys.slice(MAX)) delete o[k];
   return write(o);

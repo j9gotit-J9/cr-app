@@ -1,9 +1,10 @@
-// Watches a recording on the phone itself (nothing is uploaded) by stepping through it a few times a second,
-// drawing each frame to a small canvas, and reading elixir and tower bars with ./bars.js.
-import { REF_W, ELIX_Y, TX, TY, TOWERS, ELIX_X, elixirFromBand, rowSummary, calibrate, fillAt } from './bars.js';
+// Watches a recording on the phone itself (nothing is uploaded). The video plays fast and muted on screen while
+// each new frame is sampled: both elixir bars about 5 times a second, the four tower HP numbers twice a second.
+// Falls back to stepping through the video when the browser cannot report frames during playback.
+import { REF_W, ELIX_Y, elixirFromBand } from './bars.js';
+import { NUM_X, NUM_Y, readHp } from './digits.js';
 
-// Resolves when `ev` fires; rejects on a video error or after `ms` (iPhone Safari sometimes never fires events
-// for a video that isn't on screen, which used to leave the lab stuck on "Opening video").
+const TOWERS = ['opp_left', 'opp_right', 'me_left', 'me_right'];
 const waitFor = (el, ev, ms = 0) => new Promise((res, rej) => {
   let timer = 0;
   const off = () => { clearTimeout(timer); el.removeEventListener(ev, ok); el.removeEventListener('error', bad); };
@@ -12,53 +13,79 @@ const waitFor = (el, ev, ms = 0) => new Promise((res, rej) => {
   if (ms) timer = setTimeout(() => { off(); rej(new Error('timeout')); }, ms);
 });
 
-export async function openVideo(file) {
-  const v = document.createElement('video');
+/** Loads a picked file into the given (visible) video element. */
+export async function openVideo(file, v) {
   v.muted = true; v.defaultMuted = true; v.playsInline = true; v.setAttribute('playsinline', ''); v.setAttribute('muted', ''); v.preload = 'auto';
-  // iOS only loads a video that is in the page, so park it there (invisible) during analysis
-  v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0.01;pointer-events:none';
-  document.body.appendChild(v);
+  if (v.src) URL.revokeObjectURL(v.src);
   v.src = URL.createObjectURL(file); v.load();
-  try { await waitFor(v, 'loadedmetadata', 20000); } catch (e) { v.remove(); throw new Error(e.message === 'timeout' ? 'The phone did not open that video. Try a recording saved to Files, or record again.' : 'This browser cannot open that video.'); }
-  if (!v.videoWidth) { v.remove(); throw new Error('This browser cannot decode that video. Try Safari on iPhone.'); }
-  if (!(v.duration > 5)) { v.remove(); throw new Error('That video is too short to be a match.'); }
-  if (v.readyState < 2) {                       // nudge iOS into loading frames: a muted play/pause
-    try { await v.play(); v.pause(); } catch { /* ignore: seeking may still work */ }
-    try { await waitFor(v, 'loadeddata', 8000); } catch { /* carry on */ }
-  }
+  try { await waitFor(v, 'loadedmetadata', 20000); } catch (e) { throw new Error(e.message === 'timeout' ? 'The phone did not open that video. Try a recording saved in Photos or Files.' : 'This browser cannot open that video.'); }
+  if (!v.videoWidth) throw new Error('This browser cannot decode that video. Try Safari on iPhone.');
+  if (!(v.duration > 20)) throw new Error('That video is too short to be a match.');
+  if (!(v.videoHeight / v.videoWidth > 1.6)) throw new Error('This looks like a landscape video. Record the match with the phone upright.');
   return v;
 }
 
-/** -> { dt, t[], opp[], me[], towers:{opp_left:[...]...}, size } ; fills are 0..1 or null. onProgress(0..1). */
-export async function analyze(video, { fps = 2, scale = 0.75, onProgress = () => {}, cancel = () => false } = {}) {
-  if (!video.videoWidth) throw new Error('This browser cannot decode that video. Try Safari on iPhone.');
-  const W = Math.round(REF_W * scale), ratio = video.videoHeight / video.videoWidth, H = Math.round(W * ratio);
-  if (!(ratio > 1.6)) throw new Error('This looks like a landscape video. Record the match with the phone upright.');
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+function reader(video) {
+  const W = video.videoWidth, s = W / REF_W;
+  const strips = [
+    ...['opp', 'me'].map((side) => ({ key: side, x: 0, y: Math.round(ELIX_Y[side] * s) - 2, w: W, h: 5 })),
+    ...TOWERS.map((k) => { const side = k.split('_')[0]; const x0 = Math.floor(NUM_X[k][0] * s), x1 = Math.floor(NUM_X[k][1] * s), y0 = Math.floor(NUM_Y[side][0] * s), y1 = Math.floor(NUM_Y[side][1] * s); return { key: k, side, x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; }),
+  ];
+  let oy = 0; for (const st of strips) { st.oy = oy; oy += st.h; }
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = oy;
   const ctx = cv.getContext('2d', { willReadFrequently: true });
-  const s = W / REF_W, n = Math.floor(video.duration * fps);
-  const out = { dt: 1 / fps, t: [], opp: [], me: [], towers: Object.fromEntries(TOWERS.map((k) => [k, []])), duration: video.duration };
-  const raw = Object.fromEntries(TOWERS.map((k) => [k, []]));
-  const rect = (k) => { const [side, hand] = k.split('_'); const x0 = Math.floor(TX[hand][0] * s), x1 = Math.floor(TX[hand][1] * s), y0 = Math.floor(TY[side][0] * s), y1 = Math.floor(TY[side][1] * s); return [x0, y0, x1 - x0, y1 - y0]; };
-  const rects = Object.fromEntries(TOWERS.map((k) => [k, rect(k)]));
-  let stuck = 0;
-  for (let i = 0; i < n; i++) {
-    if (cancel()) throw new Error('cancelled');
-    const t = i / fps; video.currentTime = t;
-    try { await waitFor(video, 'seeked', 6000); stuck = 0; } catch (e) { if (++stuck >= 5) throw new Error('The video stopped responding. Try again.'); }
-    ctx.drawImage(video, 0, 0, W, H);
-    out.t.push(t);
-    for (const side of ['opp', 'me']) {
-      const y = Math.round(ELIX_Y[side] * s), d = ctx.getImageData(0, y - 2, W, 5);
-      out[side].push(elixirFromBand(d.data, W, 5, s));
+  return function read(withHp) {
+    for (const st of strips) if (st.key.length <= 3 || withHp) ctx.drawImage(video, st.x, st.y, st.w, st.h, 0, st.oy, st.w, st.h);
+    const out = { hp: {} };
+    for (const st of strips) {
+      if (st.key.length <= 3) { out[st.key] = elixirFromBand(ctx.getImageData(0, st.oy, st.w, st.h).data, st.w, st.h, s); continue; }
+      if (withHp) out.hp[st.key] = readHp(ctx.getImageData(0, st.oy, st.w, st.h).data, st.w, st.h, s, st.side);
     }
-    for (const k of TOWERS) { const [x, y, w, h] = rects[k]; raw[k].push(rowSummary(ctx.getImageData(x, y, w, h).data, w, h, k.startsWith('opp'))); }
-    if (i % 4 === 0) { onProgress(i / n); await new Promise((r) => setTimeout(r, 0)); }
-  }
-  for (const k of TOWERS) {
-    const h = rects[k][3], cal = calibrate(raw[k], h, 70 * s);
-    out.towers[k] = cal && cal.x1 - cal.x0 > 80 * s ? raw[k].map((r) => fillAt(r, h, cal)) : raw[k].map(() => null);
-  }
-  onProgress(1); video.remove();
+    return out;
+  };
+}
+
+/** -> { t[], me[], opp[], hp: { opp_left: [{ t, v }] ... }, duration } */
+export async function analyze(video, { onProgress = () => {}, cancel = () => false, rate = 3, forceSeek = false } = {}) {
+  const read = reader(video), dur = video.duration;
+  const out = { t: [], me: [], opp: [], hp: Object.fromEntries(TOWERS.map((k) => [k, []])), duration: dur };
+  let lastE = -1, lastH = -1;
+  const sample = (t) => {
+    if (t - lastE < 0.18) return;
+    const withHp = t - lastH >= 0.45; const r = read(withHp);
+    out.t.push(t); out.me.push(r.me); out.opp.push(r.opp); lastE = t;
+    if (withHp) { lastH = t; for (const k of TOWERS) out.hp[k].push({ t, v: r.hp[k] ?? null }); }
+  };
+  const seekMode = async (from) => {
+    for (let t = from; t < dur; t += 0.2) {
+      if (cancel()) throw new Error('cancelled');
+      video.currentTime = t;
+      try { await waitFor(video, 'seeked', 6000); } catch { continue; }
+      sample(t); if (out.t.length % 10 === 0) { onProgress(t / dur); await new Promise((r) => setTimeout(r, 0)); }
+    }
+  };
+  if (forceSeek || !('requestVideoFrameCallback' in HTMLVideoElement.prototype)) { await seekMode(0); onProgress(1); return out; }
+  // fast path: play at `rate`x and sample every frame the browser shows
+  video.currentTime = 0; try { await waitFor(video, 'seeked', 4000); } catch { /* already at 0 */ }
+  video.muted = true; video.playbackRate = rate;
+  let lastProgress = 0, stalled = false;
+  await new Promise((resolve, reject) => {
+    let watchdog = 0;
+    const done = () => { clearInterval(watchdog); video.pause(); video.playbackRate = 1; resolve(); };
+    const onFrame = (_, meta) => {
+      if (cancel()) { clearInterval(watchdog); video.pause(); reject(new Error('cancelled')); return; }
+      sample(meta.mediaTime); lastProgress = Date.now(); onProgress(meta.mediaTime / dur);
+      if (meta.mediaTime >= dur - 0.15 || video.ended) done(); else video.requestVideoFrameCallback(onFrame);
+    };
+    video.addEventListener('ended', done, { once: true });
+    video.requestVideoFrameCallback(onFrame);
+    lastProgress = Date.now();
+    watchdog = setInterval(() => { if (Date.now() - lastProgress > 5000) { stalled = true; done(); } }, 1000);
+    video.play().catch(() => { stalled = true; done(); });
+  });
+  // the phone stopped delivering frames (or refused to play): finish the rest by stepping
+  const reached = out.t.length ? out.t[out.t.length - 1] : 0;
+  if (stalled || reached < dur - 1) await seekMode(reached + 0.2);
+  onProgress(1);
   return out;
 }
