@@ -46,7 +46,7 @@ function reader(video) {
 }
 
 /** -> { t[], me[], opp[], hp: { opp_left: [{ t, v }] ... }, duration } */
-export async function analyze(video, { onProgress = () => {}, cancel = () => false, rate = 3, forceSeek = false } = {}) {
+export async function analyze(video, { onProgress = () => {}, cancel = () => false, rate = 8, maxRate = 16, adapt = true, forceSeek = false } = {}) {
   const read = reader(video), dur = video.duration;
   const out = { t: [], me: [], opp: [], hp: Object.fromEntries(TOWERS.map((k) => [k, []])), duration: dur };
   let lastE = -1, lastH = -1;
@@ -65,16 +65,28 @@ export async function analyze(video, { onProgress = () => {}, cancel = () => fal
     }
   };
   if (forceSeek || !('requestVideoFrameCallback' in HTMLVideoElement.prototype)) { await seekMode(0); onProgress(1); return out; }
-  // fast path: play at `rate`x and sample every frame the browser shows
+  // fast path: play the video quickly and sample every frame the browser shows. The speed adapts: it rises while
+  // there are plenty of frames per second of video, and falls if the phone cannot keep up (elixir needs ~3.5 reads
+  // per second of video to stay accurate; 5+ is comfortable).
   video.currentTime = 0; try { await waitFor(video, 'seeked', 4000); } catch { /* already at 0 */ }
-  video.muted = true; video.playbackRate = rate;
+  video.muted = true;
+  let cur = Math.min(rate, maxRate);
+  const setRate = (r) => { try { video.playbackRate = r; cur = r; } catch { /* rate not supported here */ } };
+  setRate(cur);
   let lastProgress = 0, stalled = false;
   await new Promise((resolve, reject) => {
-    let watchdog = 0;
+    let watchdog = 0, winStart = performance.now(), winVideo = 0, winSamples = 0;
     const done = () => { clearInterval(watchdog); video.pause(); video.playbackRate = 1; resolve(); };
     const onFrame = (_, meta) => {
       if (cancel()) { clearInterval(watchdog); video.pause(); reject(new Error('cancelled')); return; }
-      sample(meta.mediaTime); lastProgress = Date.now(); onProgress(meta.mediaTime / dur);
+      const before = out.t.length; sample(meta.mediaTime); if (out.t.length > before) winSamples++;
+      lastProgress = Date.now(); onProgress(meta.mediaTime / dur, cur);
+      if (adapt && performance.now() - winStart > 1500) {
+        const vs = meta.mediaTime - winVideo, density = vs > 0 ? winSamples / vs : 99;
+        if (density < 3.6 && cur > 1.5) setRate(Math.max(1.5, cur * 0.7));
+        else if (density > 5 && cur < maxRate) setRate(Math.min(maxRate, cur * 1.35));
+        winStart = performance.now(); winVideo = meta.mediaTime; winSamples = 0;
+      }
       if (meta.mediaTime >= dur - 0.15 || video.ended) done(); else video.requestVideoFrameCallback(onFrame);
     };
     video.addEventListener('ended', done, { once: true });
@@ -83,6 +95,7 @@ export async function analyze(video, { onProgress = () => {}, cancel = () => fal
     watchdog = setInterval(() => { if (Date.now() - lastProgress > 5000) { stalled = true; done(); } }, 1000);
     video.play().catch(() => { stalled = true; done(); });
   });
+  out.peakRate = cur;
   // the phone stopped delivering frames (or refused to play): finish the rest by stepping
   const reached = out.t.length ? out.t[out.t.length - 1] : 0;
   if (stalled || reached < dur - 1) await seekMode(reached + 0.2);
