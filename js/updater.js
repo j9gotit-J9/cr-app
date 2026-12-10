@@ -11,22 +11,31 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function requestUpdate({ onStatus = () => {}, timeoutMs = 150000 } = {}) {
   const s = loadSettings();
   if (!s.repo || !s.token) return { ok: false, reason: 'settings' };
-  const since = Date.now() - 5000;
-  let res;
+  // An update already running or queued (opened the app a moment ago, or tapped twice)? Wait for that one instead.
+  let since = Date.now() - 5000, res, existing = null;
+  try {
+    const r = await fetch(`${API}/${s.repo}/actions/runs?per_page=5`, { headers: H(s) });
+    if (r.ok) existing = (await r.json()).workflow_runs?.find((x) => x.name === 'Collect' && x.status !== 'completed' && Date.now() - Date.parse(x.created_at) < 5 * 60000) || null;
+  } catch { /* checked again below */ }
+  if (existing) { onStatus('An update is already running… (about 40 seconds)'); return waitFor(s, (x) => x.id === existing.id, timeoutMs); }
   try {
     res = await fetch(`${API}/${s.repo}/actions/workflows/collect.yml/dispatches`, { method: 'POST', headers: { ...H(s), 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }) });
   } catch { return { ok: false, reason: 'error', detail: 'No connection.' }; }
   if (res.status === 403 || res.status === 404) return { ok: false, reason: 'permission' };
   if (res.status !== 204) return { ok: false, reason: 'error', detail: 'GitHub answered ' + res.status };
   onStatus('Updating… (about 40 seconds)');
+  return waitFor(s, (x) => x.event === 'workflow_dispatch' && Date.parse(x.created_at) >= since, timeoutMs);
+}
+
+async function waitFor(s, match, timeoutMs) {
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
     await wait(6000);
     try {
-      const r = await fetch(`${API}/${s.repo}/actions/runs?event=workflow_dispatch&per_page=5`, { headers: H(s) });
+      const r = await fetch(`${API}/${s.repo}/actions/runs?per_page=8`, { headers: H(s) });
       if (!r.ok) continue;
-      const run = (await r.json()).workflow_runs?.find((x) => Date.parse(x.created_at) >= since);
-      if (run?.status === 'completed') return run.conclusion === 'success' ? { ok: true } : { ok: false, reason: 'error', detail: 'The update job failed on GitHub.' };
+      const run = (await r.json()).workflow_runs?.find(match);
+      if (run?.status === 'completed') return run.conclusion === 'success' ? { ok: true } : { ok: false, reason: 'error', detail: 'The update job failed on GitHub. Your data is unchanged; try again in a minute.' };
     } catch { /* keep waiting */ }
   }
   return { ok: false, reason: 'error', detail: 'The update is taking longer than expected; it may still finish.' };
