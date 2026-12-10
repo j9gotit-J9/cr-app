@@ -89,7 +89,7 @@ export function bind() {
       await A.openVideo(f, video);
       prog.textContent = 'Watching the match… 0%';
       const t0 = Date.now();
-      S.an = await A.analyze(video, { onProgress: (p) => { prog.textContent = `Watching the match… ${Math.round(p * 100)}%`; } });
+      S.an = await A.analyze(video, { onProgress: (p, r) => { prog.textContent = `Watching the match… ${Math.round(p * 100)}%${r ? ` · ${r >= 10 ? Math.round(r) : r.toFixed(1)}× speed` : ''}`; } });
       S.url = video.src; S.fileTime = f.lastModified;
       const g = guessMatch(ctx.matches, S.fileTime, S.an.duration);
       S.matchT = g.m && g.close ? g.m.t : (g.m ? g.m.t : null);
