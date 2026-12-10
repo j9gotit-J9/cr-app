@@ -1,4 +1,5 @@
 import { loadSettings } from '../data.js';
+import { ALL, tileLink } from '../nav.js';
 // Home: today's (or last session's) summary, form, trophies, collection level, top problem.
 import { actionList } from './insights.js';
 import { weeklyCard, bindWeekly } from './weekly.js';
@@ -48,31 +49,33 @@ export function render({ data, source }) {
 
   const canUpd = !!(loadSettings().repo && loadSettings().token);
   const fresh = source === 'sample' ? '' : `<div class="row" style="align-items:center;margin:-4px 2px 12px"><span class="muted small">Newest saved game: ${esc(ago(curve[curve.length - 1].t))}</span>${canUpd ? '<button class="ghost" id="upd-btn" style="width:auto;min-height:44px;margin:0;flex:none;padding:0 14px">Update now</button>' : ''}</div>`;
+  const trophyNow = sc.trophies ? sc.trophies.toLocaleString() : '–';
+  const pj = data.projector?.ready ? data.projector : null;
+  const hello = (() => { const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hour12: false }).format(new Date())) % 24; return h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; })();
   return `
-    <h1>Home</h1>${fresh}
-    ${data.scope ? `<p class="muted small" style="margin:-6px 2px 10px">${esc(data.scope.name)} games only${data.scope.ranked && data.scope.other ? ` · ${data.scope.other} other-mode games tracked separately` : ''}</p>` : ''}
-    ${card(label, `
-      <div class="row">
+    <h1>${hello}</h1>
+    <p class="muted small">${data.scope ? `${esc(data.scope.name)} games${data.scope.ranked && data.scope.other ? ` · ${plural(data.scope.other, 'other-mode game')} tracked separately` : ''}` : ''}</p>${fresh}
+    <section class="card hero"><h2>${esc(label)}</h2>
+      <div class="row" style="align-items:flex-end">
         <div><div class="big ${wt.cls}">${t ? record(t) : '–'}</div><div class="muted small">wins–losses</div></div>
-        <div><div class="big">${t ? pct(t.wr) : '–'}</div><div class="muted small">win rate${t && t.n < 5 ? ' (few games)' : ''}</div></div>
+        <div style="text-align:right"><div class="big">${t ? pct(t.wr) : '–'}</div><div class="muted small">win rate${t && t.n < 5 ? ' (few games)' : ''}</div></div>
       </div>
-      <p class="insight" style="margin-top:12px">${delta === null ? 'Trophy change can\'t be measured for this day yet: the app needs two readings, and it started saving them recently.' : `Season trophies <b class="${delta >= 0 ? 'good' : 'bad'}">${delta >= 0 ? '+' : ''}${delta}</b> over ${plural(dayCurve.length, 'game')}.`}</p>
+      <p class="insight" style="margin:14px 0 0">${delta === null ? 'Trophy change can\'t be measured for this day yet.' : `Season trophies <b class="${delta >= 0 ? 'good' : 'bad'}">${delta >= 0 ? '+' : ''}${delta}</b> over ${plural(dayCurve.length, 'game')}.`}</p>
       ${spark(series)}
-    `)}
-    ${card('Form', `
-      <p class="insight">Last ${plural(recent.length, 'game')} · <b>${esc(streakTxt)}</b></p>${dots(recent)}
-    `)}
-    <div class="row">
-      ${card('Collection level', `<div class="mid">${sc.collectionLevel ?? '–'}</div><div class="muted small">${sc.trophies ? sc.trophies.toLocaleString() + ' trophies' : ''}</div>`)}
-      ${card('Matches saved', `<div class="mid">${data.counts.solo}</div><div class="muted small">1v1 games analyzed</div>`)}
+    </section>
+    <div class="stats three">
+      <div class="stat"><div class="k">Trophies</div><div class="v">${trophyNow}</div><div class="s">${pj ? `${pj.perDay >= 0 ? '+' : ''}${pj.perDay}/day` : ' '}</div></div>
+      <div class="stat"><div class="k">Collection</div><div class="v">${sc.collectionLevel ?? '–'}</div><div class="s">level</div></div>
+      <div class="stat"><div class="k">Games</div><div class="v">${data.counts.solo}</div><div class="s">analysed</div></div>
     </div>
-    ${data.damage?.avgDealt !== undefined ? card('Tower damage', `<p class="insight">You deal <b class="${data.damage.avgShare >= 0.55 ? 'good' : data.damage.avgShare <= 0.45 ? 'bad' : ''}">${pct(data.damage.avgShare)}</b> of all tower damage: about ${data.damage.avgDealt.toLocaleString('en-US')} dealt vs ${data.damage.avgTaken.toLocaleString('en-US')} taken per game.</p><a class="small" href="#/damage" style="color:var(--accent)">See the damage breakdown ›</a>`) : ''}
+    ${card('Form', `<p class="insight" style="margin:0">Last ${plural(recent.length, 'game')} · <b>${esc(streakTxt)}</b></p>${dots(recent)}`)}
     ${tiltCard(data)}
+    ${card('Do this next', actionList(data.actions, 3) + ((data.actions || []).length > 3 ? '<a class="btn ghost" href="#/insights">See all actions</a>' : ''))}
     ${card('Biggest problem right now', top
       ? `<p class="insight">Opponents with <b>${esc(top.name)}</b>: you win <b class="bad">${top.w} of ${top.n}</b> (${pct(top.wr)}, plausible range ${range(top)}).</p><span class="pill ${top.label === 'hard counter' ? 'bad' : 'warn'}">${esc(top.label)} · ${plural(top.n, 'game')}</span>${top.label === 'early warning' ? '<p class="muted small" style="margin-top:8px">Small sample: with many cards checked, some look bad by chance. It becomes a hard counter at 15+ games.</p>' : ''}`
-      : `<p class="muted">No confirmed hard counter yet. A card needs at least ${plural(data.matchups?.minRankGames ?? 8, 'game')} and a clearly low range before it is called one.</p>`)}
+      : `<p class="muted" style="margin:0">No confirmed hard counter yet. A card needs at least ${plural(data.matchups?.minRankGames ?? 8, 'game')} and a clearly low range before it is called one.</p>`)}
     ${weeklyCard(data.weekly)}
-    ${card('Do this next', actionList(data.actions, 3) + ((data.actions || []).length > 3 ? '<a class="btn ghost" href="#/insights">See all actions</a>' : ''))}
-    ${card('Explore', `<div class="list">${[['scout', 'Scout', 'Your record against the deck type you face'], ['damage', 'Damage', 'Tower damage dealt and taken'], ['records', 'Records', 'Streaks, best and worst days'], ['swap', 'Swap tester', 'What a card change would do'], ['war', 'Clan war', 'Your river race decks']].map(([k, n, d]) => `<a href="#/${k}"><span><b>${n}</b><br><span class="muted small">${d}</span></span><span class="chev">›</span></a>`).join('')}</div>`)}
+    ${data.damage?.avgDealt !== undefined ? card('Tower damage', `<p class="insight">You deal <b class="${data.damage.avgShare >= 0.55 ? 'good' : data.damage.avgShare <= 0.45 ? 'bad' : ''}">${pct(data.damage.avgShare)}</b> of all tower damage: about ${data.damage.avgDealt.toLocaleString('en-US')} dealt vs ${data.damage.avgTaken.toLocaleString('en-US')} taken per game.</p><a class="small" href="#/damage">See the damage breakdown ›</a>`) : ''}
+    <div class="group">Jump to</div><div class="menu">${['playbook', 'timing', 'decklab', 'projector'].map((k) => tileLink(ALL.find((x) => x[0] === k))).join('')}</div>
   `;
 }
