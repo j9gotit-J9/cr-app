@@ -107,8 +107,8 @@ function towers(label, t, max, crowns) {
   const bar = (name, v) => `<div class="trow"><span class="small">${esc(name)}</span><div class="bar"><i style="width:${v && max ? Math.max(4, Math.round((v / max) * 100)) : 0}%"></i></div><span class="small muted">${v ?? '–'}</span></div>`;
   const standing = t.princess.filter((x) => typeof x === 'number' && x > 0).sort((a, b) => b - a);
   const pname = (i) => (standing.length === 1 ? 'Princess' : i === 0 ? 'Princess 1' : 'Princess 2'); // the game does not say left or right
-  return `<p style="margin:10px 0 4px"><b>${esc(label)}</b> <span class="muted small">· ${crowns} of 3 towers destroyed</span></p>
-    ${bar('King', t.king)}${standing.map((v, i) => bar(pname(i), v)).join('')}${standing.length === 0 ? '<p class="muted small" style="margin:2px 0">No princess towers left.</p>' : ''}`;
+  return `<p style="margin:10px 0 4px"><b>${esc(label)}</b> <span class="muted small">· ${crowns === 0 ? 'no crowns lost' : `${crowns} crown${crowns === 1 ? '' : 's'} lost`}${t.king === 0 && crowns === 3 ? ' (king tower fell, which gives all 3)' : ''}</span></p>
+    ${t.king === 0 ? '<div class="trow"><span class="small">King</span><div class="bar bad"><i style="width:0"></i></div><span class="small bad">down</span></div>' : bar('King', t.king)}${standing.map((v, i) => bar(pname(i), v)).join('')}${standing.length === 0 ? '<p class="muted small" style="margin:2px 0">No princess towers left.</p>' : ''}`;
 }
 
 function report(m, data) {

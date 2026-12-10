@@ -18,22 +18,22 @@ function attackMoment(st, a) {
   const ans = a.answer.length ? list(a.answer.map(L)) : null;
   const towerTxt = a.per.map((p) => `${TOWER_NAMES[p.k]} ${p.down ? `falls (${n(p.from)} → 0)` : `loses ${n(p.lost)} HP (${n(p.from)} → ${n(p.to)})`}`);
   const defElx = a.foeElixir, attElx = a.ownElixir, secs = a.secs < 3 ? 'within a few seconds' : `in ${a.secs}s`;
-  let lesson;
+  let lesson, key;
   if (!mine) {
-    if (a.reaction === null) lesson = 'Nothing was played against it. If you could not afford an answer, your elixir went somewhere else first.';
-    else if (a.reaction > 3.5) lesson = `Your first answer came ${a.reaction.toFixed(1)}s after their ${L(a.cards[0] || a.answer[0])}. Answering sooner keeps the damage down.`;
-    else if (defElx !== null && defElx <= 3) lesson = `You only had ${defElx} elixir when they committed (they had ${attElx ?? '?'}). Keep enough back to answer their win condition.`;
-    else if (a.answerCost < a.cost - 2) lesson = `You spent ${a.answerCost} elixir against their ${a.cost}: not enough to stop it.`;
-    else lesson = 'Your answer was in time and big enough, so look at which of their cards reached the tower and what would beat it.';
+    if (a.reaction === null) { key = 'none'; lesson = 'Nothing was played against it. If you could not afford an answer, your elixir went somewhere else first.'; }
+    else if (a.reaction > 3.5) { key = 'late'; lesson = `Your first answer came ${a.reaction.toFixed(1)}s after their ${L(a.cards[0] || a.answer[0])}. Answering sooner keeps the damage down.`; }
+    else if (defElx !== null && defElx <= 3) { key = 'low'; lesson = `You only had ${defElx} elixir when they committed (they had ${attElx ?? '?'}). Keep enough back to answer their win condition.`; }
+    else if (a.answerCost < a.cost - 2) { key = 'light'; lesson = `You spent ${a.answerCost} elixir against their ${a.cost}: not enough to stop it.`; }
+    else { key = 'cards'; lesson = 'Your answer was in time and big enough, so look at which of their cards reached the tower and what would beat it.'; }
   } else {
-    if (defElx !== null && defElx <= 3) lesson = `It worked because they only had ${defElx} elixir when you committed. Punishing a low bar is the best time to push.`;
-    else if (a.reaction === null || a.reaction > 3.5) lesson = a.reaction === null ? 'They did not answer it at all.' : `They answered ${a.reaction.toFixed(1)}s late.`;
-    else if (a.answerCost < a.cost - 2) lesson = `They under-defended (${a.answerCost} elixir against your ${a.cost}).`;
-    else lesson = `Strong push: it got through a ${a.answerCost}-elixir answer.`;
+    if (defElx !== null && defElx <= 3) { key = 'punish'; lesson = `It worked because they only had ${defElx} elixir when you committed. Punishing a low bar is the best time to push.`; }
+    else if (a.reaction === null || a.reaction > 3.5) { key = 'theylate'; lesson = a.reaction === null ? 'They did not answer it at all.' : `They answered ${a.reaction.toFixed(1)}s late.`; }
+    else if (a.answerCost < a.cost - 2) { key = 'theylight'; lesson = `They under-defended (${a.answerCost} elixir against your ${a.cost}).`; }
+    else { key = 'strong'; lesson = `Strong push: it got through a ${a.answerCost}-elixir answer.`; }
   }
   const down = a.per.some((p) => p.down);
   return {
-    kind: down ? 'down' : 'hit', side: a.foe, tone: mine ? 'good' : 'bad', score: a.lost / 400 + (down ? 6 : 0),
+    kind: down ? 'down' : 'hit', side: a.foe, lesson: key, lost: a.lost, tone: mine ? 'good' : 'bad', score: a.lost / 400 + (down ? 6 : 0),
     start: Math.max(0, a.t0 - 4), hit: a.t0, end: a.end + 1,
     title: !a.cards.length ? `${mine ? 'Their' : 'Your'} towers lost ${n(a.lost)} HP${down ? ' and a tower fell' : ''}` : `${mine ? 'Your' : 'Their'} ${cards} ${down ? `took down ${list(a.per.filter((p) => p.down).map((p) => TOWER_NAMES[p.k]))}` : `hit ${list(a.per.map((p) => TOWER_NAMES[p.k]))} for ${n(a.lost)}`}`,
     captions: [
@@ -48,7 +48,7 @@ function attackMoment(st, a) {
 function stoppedMoment(st, p, counter) {
   const mine = p.side === 'me', L = st.label, cards = list(p.cards.map(L)) || L(p.win), ans = p.answer.length ? list(p.answer.map(L)) : null;
   const trade = p.cost - p.answerCost;
-  let lesson;
+  let lesson; const key = mine ? (p.foeElixir !== null && p.foeElixir >= 7 ? 'intofull' : 'stopped') : 'defended';
   if (mine) {
     if (trade < 0) lesson = `They had to spend more than you to stop it, so it was still a fair trade${p.foeElixir !== null && p.foeElixir >= 7 ? `, but with ${p.foeElixir} elixir they could afford anything` : ''}.`;
     else if (p.foeElixir !== null && p.foeElixir >= 7) lesson = `They had ${p.foeElixir} elixir when you went in, so they could answer with anything. Push right after they spend.`;
@@ -56,7 +56,7 @@ function stoppedMoment(st, p, counter) {
     else lesson = 'It was defended without tower damage. Add support behind the win condition, or wait for a better moment.';
   } else lesson = counter ? `Then your counter-push took ${n(counter.lost)} HP. Defend, then punish: that is the pattern to repeat.` : 'After a good defence like this, counter-push while they are low.';
   return {
-    kind: 'stopped', side: p.side, tone: mine ? 'bad' : 'good', score: 1.5 + Math.max(0, mine ? -trade : trade) / 2 + (p.cost >= 6 ? 1 : 0) + (counter ? 2 : 0),
+    kind: 'stopped', side: p.side, lesson: key, tone: mine ? 'bad' : 'good', score: 1.5 + Math.max(0, mine ? -trade : trade) / 2 + (p.cost >= 6 ? 1 : 0) + (counter ? 2 : 0),
     start: Math.max(0, p.t0 - 4), hit: p.t0, end: p.end,
     title: mine ? `Your ${cards} push did no damage` : `You stopped their ${cards}${ans ? ` with ${p.answerCost} elixir` : ''}`,
     captions: [
@@ -70,7 +70,7 @@ function stoppedMoment(st, p, counter) {
 
 function leakMoment(st, l, side) {
   const mine = side === 'me';
-  return { kind: 'leak', side, tone: mine ? 'bad' : 'good', score: l.wasted * 1.2, start: Math.max(0, l.t - 3), hit: l.t, end: l.t + l.secs,
+  return { kind: 'leak', side, lesson: mine ? 'leak' : 'theyleak', tone: mine ? 'bad' : 'good', score: l.wasted * 1.2, start: Math.max(0, l.t - 3), hit: l.t, end: l.t + l.secs,
     title: `${mine ? 'You' : 'They'} sat at full elixir for ${Math.round(l.secs)}s`,
     captions: [{ at: l.t, text: `${st.clock(l.t)} · ${mine ? 'Your' : 'Their'} elixir is full.` }, { at: l.t + l.secs, text: `${Math.round(l.secs)}s at 10 elixir: about ${l.wasted} elixir ${mine ? 'wasted. Place something cheap at the back instead of waiting.' : 'wasted by them.'}`, hold: true }] };
 }

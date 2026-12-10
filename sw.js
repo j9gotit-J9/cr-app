@@ -1,5 +1,5 @@
 // Offline shell: cache the app files; never touch GitHub API calls (data is cached by data.js).
-const CACHE = 'cr-shell-v58';
+const CACHE = 'cr-shell-v59';
 const FILES = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'sample.json',
   'js/app.js', 'js/data.js', 'js/decrypt.js', 'js/ui.js', 'js/screens/home.js', 'js/screens/settings.js', 'js/screens/more.js', 'js/screens/matches.js', 'js/screens/matchups.js', 'js/screens/decks.js', 'js/charts.js', 'js/screens/trends.js', 'js/screens/collection.js', 'js/screens/insights.js', 'js/updater.js', 'js/deckview.js', 'js/screens/meta.js', 'js/screens/season.js', 'js/screens/weekly.js', 'js/screens/swap.js', 'js/share.js', 'js/notes.js', 'js/replay.js', 'js/export.js', 'js/screens/war.js', 'js/screens/damage.js', 'js/screens/records.js', 'js/screens/scout.js', 'js/screens/lab.js', 'js/nav.js', 'js/local.js', 'js/screens/playbook.js', 'js/screens/timing.js', 'js/screens/decklab.js', 'js/screens/projector.js', 'js/screens/goals.js', 'js/screens/journal.js', 'js/screens/recap.js', 'js/screens/card.js', 'js/screens/deckcheck.js', 'js/screens/habits.js', 'js/screens/upgrades.js', 'js/screens/calendar.js', 'js/screens/sessions.js', 'js/screens/badges.js', 'js/archetype.js', 'js/lab/bars.js', 'js/lab/analyzer.js', 'js/lab/moments.js', 'js/lab/player.js', 'js/lab/notes.js', 'js/lab/plays.js', 'js/lab/decode.js', 'js/lab/story.js', 'js/lab/digits.js',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
@@ -9,5 +9,6 @@ self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) =
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/data/')) return;
-  e.respondWith(fetch(e.request).then((r) => { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request)));
+  // cache: 'no-cache' revalidates with the server every time (GitHub Pages otherwise lets browsers reuse files for 10 min)
+  e.respondWith(fetch(e.request, { cache: 'no-cache' }).then((r) => { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return r; }).catch(() => caches.match(e.request)));
 });

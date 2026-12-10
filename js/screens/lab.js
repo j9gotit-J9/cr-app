@@ -2,7 +2,7 @@
 // (card names come from the match's decks and the card cycle), reads the exact tower HP, then explains the pushes
 // that decided the game and plays them back with commentary.
 import { card, esc, plural, info } from '../ui.js';
-import { saveNote, deleteNote, guessMatch } from '../lab/notes.js';
+import { saveNote, deleteNote, guessMatch, allNotes } from '../lab/notes.js';
 
 let ctx = { matches: [], tz: 'America/New_York', icons: {} };
 let S = { an: null, url: '', fileTime: 0, matchT: null, story: null, moments: [], rows: [], sum: null, busy: false, guide: null };
@@ -22,7 +22,7 @@ async function compute() {
   const m = ctx.matches.find((x) => x.t === S.matchT);
   S.story = buildStory(S.an, decksFor(m));
   S.moments = M.findMoments(S.story); S.rows = M.playByPlay(S.story); S.sum = M.summary(S.story);
-  if (S.matchT) saveNote(S.matchT, S.moments, S.an.duration);
+  if (S.matchT) saveNote(S.matchT, S.moments, S.an.duration, S.sum);
 }
 
 const towerLine = (ts) => ts.length ? ts.sort((a, b) => a.k.localeCompare(b.k)).map((t) => `<span class="pill ${t.down ? 'bad' : t.end < t.max ? 'warn' : ''}">${t.k.endsWith('left') ? 'L' : 'R'} ${t.down ? 'down' : t.end.toLocaleString('en-US')}</span>`).join(' ') : '<span class="muted small">not read</span>';
@@ -46,12 +46,33 @@ function results() {
     ${info('Elixir is read from both bars about 5 times a second; a play is a drop in the bar, and its exact cost is recovered by allowing for the +1 that elixir gains on a fixed beat. Card names come from the match\'s two decks and the card cycle (the same card cannot come back within 5 plays). Tower HP is read from the numbers above each tower, and HP can only go down, so stray misreads are ignored. A push is the attacker\'s cards before tower damage; a stopped push is a win-condition card that led to no damage. Clock times come from the double-elixir minute.', 'How the lab reads the video')}`;
 }
 
+// Patterns across every recording you have analysed (from the notes saved on this phone).
+export function labTrends(notes) {
+  const list = Object.values(notes || {}).filter((n) => n.v === 2);
+  if (list.length < 2) return null;
+  const ms = list.flatMap((n) => n.moments || []), c = (k) => ms.filter((m) => m.lesson === k).length;
+  const react = list.map((n) => n.sum?.reaction).filter((x) => typeof x === 'number').sort((a, b) => a - b);
+  const wasted = list.map((n) => n.sum?.wasted).filter((x) => typeof x === 'number');
+  const items = [
+    ['late', 'You answered their push late (3.5s+)'], ['low', 'You were low on elixir when they committed'], ['light', 'Your answer was too small for their push'],
+    ['none', 'Nothing was played against their push'], ['intofull', 'You pushed into a full elixir bar'], ['leak', 'You sat at full elixir'],
+    ['punish', 'You punished them while they were low'], ['defended', 'You stopped their push cleanly'],
+  ].map(([k, label]) => ({ k, label, n: c(k) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n);
+  return { matches: list.length, items, reaction: react.length ? react[react.length >> 1] : null, wasted: wasted.length ? wasted.reduce((a, b) => a + b, 0) / wasted.length : null };
+}
+function trends() {
+  const t = labTrends(allNotes()); if (!t) return '';
+  return card(`Across your ${t.matches} analysed matches`, `${t.items.slice(0, 6).map((x) => `<div class="kv"><span>${esc(x.label)}</span><b class="${['punish', 'defended'].includes(x.k) ? 'good' : 'bad'}">${x.n}×</b></div>`).join('')}
+    ${t.reaction !== null ? `<div class="kv"><span>Typical time to answer their pushes</span><b>${t.reaction.toFixed(1)}s</b></div>` : ''}${t.wasted !== null ? `<div class="kv"><span>Elixir you waste per match</span><b>${t.wasted.toFixed(1)}</b></div>` : ''}
+    <p class="muted small" style="margin:8px 0 0">The most common problem across matches is the one worth fixing first.</p>`);
+}
+
 export function render({ data } = {}) {
   ctx = { matches: (data?.matches || []).slice(0, 40), tz: data?.tz || ctx.tz, icons: data?.icons || {} };
   return `<h1>Replay lab</h1><p class="muted small">Pick a screen recording of one of your matches (phone upright, in-game replay). It is analysed on this phone and never uploaded.</p>
     ${card('', `<input id="lab-file" type="file" accept="video/*"><div id="lab-prog" class="muted small" style="margin-top:8px"></div>
       <div id="lab-stage" ${S.an ? '' : 'hidden'} style="margin-top:12px"><div style="position:relative"><video id="lab-video" playsinline muted controls ${S.url ? `src="${S.url}"` : ''}></video><div id="lab-over" hidden></div></div></div>`)}
-    <div id="lab-out">${S.an && S.story ? results() : ''}</div>`;
+    <div id="lab-out">${S.an && S.story ? results() : ''}</div>${trends()}`;
 }
 
 export function bind() {
