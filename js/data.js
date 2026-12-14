@@ -22,7 +22,7 @@ export async function playerId(tag) {
 }
 async function fetchPublic(s) {
   const res = await fetch(`data/${await playerId(s.tag)}.enc`, { cache: 'no-store' }).catch(() => { throw new Error('No connection. Check your signal and try again.'); });
-  if (res.status === 404) throw new Error('No stats for that player tag yet. It has to be added first; if it was just added, wait for the next update.');
+  if (res.status === 404) throw Object.assign(new Error('No stats for that player tag yet.'), { code: 'waiting' });
   if (!res.ok) throw new Error('Could not load your stats (error ' + res.status + ').');
   return new Uint8Array(await res.arrayBuffer());
 }
