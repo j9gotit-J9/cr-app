@@ -30,3 +30,17 @@ export function readJoinCode(text) {
   try { const j = JSON.parse(new TextDecoder().decode(fromB64u(m[1]))); if (!j.t || !j.s || !j.k) return null; return { code: m[0], tag: normTag(j.t), name: String(j.n || '').slice(0, 24) }; } catch { return null; }
 }
 export const joinMessage = (code, name) => `${name ? `It's ${name}. ` : ''}Add me to your Clash Royale stats app, please. Copy this whole message and paste it in the app under More → Friends:\n\n${code}`;
+
+// ---- Open sign-up: no code, no approval. The request goes to a public relay (ntfy.sh); the app's next update reads
+// it and starts collecting this player's games. His tag is his sign-in (his stats file is locked with it).
+export const JOIN_TOPIC = 'crapp-join-5209a92d92ba1ce2';
+const SENT = 'cr_join_sent';
+/** Sends (or re-sends, at most every 20 minutes) the sign-up request. Returns true if it went out. */
+export async function requestJoin(tag, name = '', force = false) {
+  try { const last = JSON.parse(localStorage.getItem(SENT) || 'null'); if (!force && last && last.tag === normTag(tag) && Date.now() - last.t < 20 * 60000) return false; } catch { /* none */ }
+  const r = await fetch(`https://ntfy.sh/${JOIN_TOPIC}`, { method: 'POST', body: JSON.stringify({ t: normTag(tag), n: String(name).trim().slice(0, 24) }) });
+  if (!r.ok) throw new Error('relay ' + r.status);
+  try { localStorage.setItem(SENT, JSON.stringify({ tag: normTag(tag), t: Date.now() })); } catch { /* fine */ }
+  return true;
+}
+export const friendLogin = (tag, name = '') => ({ tag: normTag(tag), password: normTag(tag), joinName: String(name).trim().slice(0, 24), friend: true });
