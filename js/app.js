@@ -27,6 +27,9 @@ import * as sessions from './screens/sessions.js';
 import * as badges from './screens/badges.js';
 import * as trivia from './screens/trivia.js';
 import * as train from './screens/train.js';
+import * as join from './screens/join.js';
+import * as friends from './screens/friends.js';
+import { shareCode } from './screens/join.js';
 import * as scout from './screens/scout.js';
 import * as trends from './screens/trends.js';
 import * as collection from './screens/collection.js';
@@ -37,15 +40,15 @@ import { esc } from './ui.js';
 import { requestUpdate, markAttempt, due } from './updater.js';
 import { loadSettings } from './data.js';
 
-const ROUTES = { home, settings, more, matches, match: matches, matchups, decks, collection, trends, insights, meta, season, swap, war, damage, records, scout, lab, playbook, timing, decklab, projector, goals, journal, recap, card: cardPage, deckcheck, habits, upgrades, calendar, day: calendar, sessions, badges, trivia, train };
+const ROUTES = { home, settings, more, matches, match: matches, matchups, decks, collection, trends, insights, meta, season, swap, war, damage, records, scout, lab, playbook, timing, decklab, projector, goals, journal, recap, card: cardPage, deckcheck, habits, upgrades, calendar, day: calendar, sessions, badges, trivia, train, join, friends };
 const TAB_OF = { home: 'home', matches: 'matches', match: 'matches', matchups: 'matchups', playbook: 'matchups', decks: 'decks', decklab: 'decks', deckcheck: 'decks' };
 const state = { data: null, source: 'sample', note: '', error: '' };
 const app = document.getElementById('app');
 
 async function reload() {
-  state.error = '';
+  state.error = ''; state.errorCode = '';
   try { Object.assign(state, await loadData()); }
-  catch (err) { state.error = err.message || String(err); Object.assign(state, await loadSampleFallback()); }
+  catch (err) { state.error = err.message || String(err); state.errorCode = err.code || ''; Object.assign(state, await loadSampleFallback()); }
   draw();
 }
 async function loadSampleFallback() { return { data: await (await fetch('sample.json')).json(), source: 'sample', note: '' }; }
@@ -70,8 +73,9 @@ async function update({ manual }) {
 
 // First screen for anyone who has not signed in yet (shows sample numbers underneath).
 const WELCOME = `<section class="card"><h2>Welcome</h2>
-  <p>Below is <b>sample data</b>, so you can look around. To see your own stats, sign in with your Clash Royale player tag and the password you were given.</p>
-  <a href="#/settings" class="btnlink" style="display:block;text-align:center;padding:12px;border-radius:12px;background:var(--accent);color:#06121c;font-weight:700;text-decoration:none">Sign in</a>
+  <p>Below is <b>sample data</b>, so you can look around. To see your own stats, join with your Clash Royale player tag: it takes about a minute.</p>
+  <a href="#/join" class="btn">Get your own stats</a>
+  <p class="muted small" style="margin-top:10px">Already joined? <a href="#/settings">Sign in with your tag and password</a>.</p>
   <p class="muted small" style="margin-top:10px"><b>Make it an app on iPhone:</b> in Safari tap the Share button (square with an arrow), scroll down, tap <b>Add to Home Screen</b>, then <b>Add</b>. WHY: it then opens full-screen like an app and keeps your login.</p></section>`;
 
 function draw() {
@@ -81,14 +85,16 @@ function draw() {
   const arg = parts[1] ? decodeURIComponent(parts[1]) : undefined;
   const mod = ROUTES[name] || home;
   // Signed in but the load failed: say so on every screen (the numbers below are only sample data).
-  const failed = state.error && name !== 'settings'
+  const waiting = state.errorCode === 'waiting' && !['settings', 'join'].includes(name)
+    ? `<div class="banner"><b>Waiting for approval.</b> Your stats appear here a few minutes after the person who sent you the app approves your code. Below is sample data.<br>${loadSettings().joinCode ? '<button type="button" id="resend" class="ghost" style="margin:8px 8px 0 0;width:auto;min-height:44px;padding:0 16px">Send my code again</button>' : ''}<button type="button" id="retry" class="ghost" style="margin:8px 8px 0 0;width:auto;min-height:44px;padding:0 16px">Check now</button><a href="#/join" style="color:inherit">Details</a></div>` : '';
+  const failed = !waiting && state.error && name !== 'settings'
     ? `<div class="banner err"><b>Could not load your data.</b> ${esc(state.error)}<br><span class="small">What you see below is sample data, not yours.</span><br><button type="button" id="retry" class="ghost" style="margin:8px 8px 0 0;width:auto;min-height:44px;padding:0 16px">Try again</button><a href="#/settings" style="color:inherit">Check Settings</a></div>` : '';
-  const sampleBanner = state.source === 'sample' && !state.error && name !== 'settings'
-    ? (name === 'home' ? WELCOME : '<div class="banner">Sample data. Sign in or connect your data in <a href="#/settings" style="color:inherit">Settings</a>.</div>') : '';
+  const sampleBanner = state.source === 'sample' && !state.error && !['settings', 'join'].includes(name)
+    ? (name === 'home' ? WELCOME : '<div class="banner">Sample data. <a href="#/join" style="color:inherit">Get your own stats</a> or <a href="#/settings" style="color:inherit">sign in</a>.</div>') : '';
   // Showing a saved copy because GitHub could not be reached or refused the token: say why, on every screen.
   const stale = state.source === 'cached' && name !== 'settings'
     ? `<div class="banner err"><b>These numbers are an old saved copy, not your latest.</b> ${esc(state.note || '')}<br><button type="button" id="retry" class="ghost" style="margin:8px 8px 0 0;width:auto;min-height:44px;padding:0 16px">Try again</button><a href="#/settings" style="color:inherit">Check Settings</a></div>` : '';
-  const banner = failed || stale || sampleBanner;
+  const banner = waiting || failed || stale || sampleBanner;
   app.innerHTML = banner + mod.render({ ...state, route: name, arg });
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.tab === (TAB_OF[name] || (name === 'home' ? 'home' : 'more'))));
   const key = location.hash;
@@ -130,9 +136,9 @@ document.getElementById('tabs')?.addEventListener('click', (e) => { const a = e.
   document.addEventListener('touchmove', (e) => { if (y0 === null) return; pulled = e.touches[0].clientY - y0; if (pulled > 10) { tip.classList.add('on'); tip.style.transform = `translate(-50%, ${Math.min(70, pulled / 2)}px)`; tip.textContent = pulled > 110 ? 'Release to update' : 'Pull to update'; } }, { passive: true });
   document.addEventListener('touchend', () => { if (y0 !== null && pulled > 110) update({ manual: true }); y0 = null; tip.classList.remove('on'); tip.style.transform = ''; }, { passive: true });
 })();
-app.addEventListener('click', async (e) => { if (e.target.closest('#retry')) { app.innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'; await reload(); } });
+app.addEventListener('click', async (e) => { if (e.target.closest('#resend')) { shareCode(); return; } if (e.target.closest('#retry')) { app.innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'; await reload(); } });
 // App version: bumped with every release (version.json on the site says what is live).
-export const APP_VERSION = '2026-12-10f';
+export const APP_VERSION = '2026-12-13a';
 let SWREG = null;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then((r) => { SWREG = r; }).catch(() => {});
 // When you come back to the app, check whether a newer version is live and offer a one-tap reload.
@@ -145,7 +151,7 @@ async function checkVersion() {
     b.addEventListener('click', () => location.reload()); document.body.appendChild(b);
   } catch { /* offline */ }
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkVersion(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkVersion(); if (state.errorCode === 'waiting') reload(); } });
 setTimeout(checkVersion, 4000);
 // Ask for fresh data when the app opens or returns to the front (at most every 20 minutes).
 const auto = () => { if (due()) update({ manual: false }); };

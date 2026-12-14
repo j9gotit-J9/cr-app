@@ -8,7 +8,7 @@ const H = (s) => ({ Authorization: `Bearer ${s.token}`, Accept: 'application/vnd
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // -> { ok: true } | { ok: false, reason: 'settings'|'permission'|'error', detail? }
-export async function requestUpdate({ onStatus = () => {}, timeoutMs = 150000 } = {}) {
+export async function requestUpdate({ onStatus = () => {}, timeoutMs = 150000, inputs = null } = {}) {
   const s = loadSettings();
   if (!s.repo || !s.token) return { ok: false, reason: 'settings' };
   // An update already running or queued (opened the app a moment ago, or tapped twice)? Wait for that one instead.
@@ -17,9 +17,10 @@ export async function requestUpdate({ onStatus = () => {}, timeoutMs = 150000 } 
     const r = await fetch(`${API}/${s.repo}/actions/runs?per_page=5`, { headers: H(s) });
     if (r.ok) existing = (await r.json()).workflow_runs?.find((x) => x.name === 'Collect' && x.status !== 'completed' && Date.now() - Date.parse(x.created_at) < 5 * 60000) || null;
   } catch { /* checked again below */ }
-  if (existing) { onStatus('An update is already running… (about 40 seconds)'); return waitFor(s, (x) => x.id === existing.id, timeoutMs); }
+  // (a friend request must start its own run: it carries the friend's code)
+  if (existing && !inputs) { onStatus('An update is already running… (about 40 seconds)'); return waitFor(s, (x) => x.id === existing.id, timeoutMs); }
   try {
-    res = await fetch(`${API}/${s.repo}/actions/workflows/collect.yml/dispatches`, { method: 'POST', headers: { ...H(s), 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }) });
+    res = await fetch(`${API}/${s.repo}/actions/workflows/collect.yml/dispatches`, { method: 'POST', headers: { ...H(s), 'Content-Type': 'application/json' }, body: JSON.stringify(inputs ? { ref: 'main', inputs } : { ref: 'main' }) });
   } catch { return { ok: false, reason: 'error', detail: 'No connection.' }; }
   if (res.status === 403 || res.status === 404) return { ok: false, reason: 'permission' };
   if (res.status !== 204) return { ok: false, reason: 'error', detail: 'GitHub answered ' + res.status };
