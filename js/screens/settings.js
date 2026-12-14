@@ -57,22 +57,7 @@ export function render({ data, source, note, error }) {
     ${card('Back up your games', `<p class="small">Saves your recent games as a spreadsheet file (CSV) you can open in Excel, Numbers or Google Sheets. WHY: the game itself only keeps about 25 battles, so a copy of your own is worth having.</p>
       <button type="button" id="csv-btn">Download games (CSV)</button><p class="muted small" id="csv-note"></p>`)}
     ${backupCard()}
-    ${acc('Friend sign-in (player tag)', `
-      <p class="muted small">For friends: your stats are saved as a scrambled file that only your password opens. The owner has to add your tag first. Saved only on this phone.</p>
-      <form id="signin" autocomplete="off">
-        <label for="tag">Player tag (find it in the game under your name, starts with #)</label>
-        <input id="tag" type="text" autocapitalize="characters" autocorrect="off" value="${esc(s.tag || '')}" placeholder="#ABC123">
-        <label for="tpw">Your password</label>
-        <input id="tpw" type="password" autocapitalize="off" value="${s.tag ? esc(s.password || '') : ''}" placeholder="the password you gave the owner">
-        <details style="margin:6px 0 10px"><summary class="small" style="cursor:pointer">Optional: let this app start updates</summary>
-          <p class="muted small">Only if the owner gave you an update key. It can start the update job and nothing else; it cannot read anyone's data.</p>
-          <label for="trepo">Repo (owner/name)</label>
-          <input id="trepo" type="text" autocapitalize="off" autocorrect="off" value="${esc(s.tag ? s.repo || '' : '')}" placeholder="owner/repo">
-          <label for="ttok">Update key</label>
-          <input id="ttok" type="password" autocapitalize="off" value="${s.tag ? esc(s.token || '') : ''}" placeholder="github_pat_…">
-        </details>
-        <button type="submit">Sign in</button>
-      </form>`)}
+    ${acc('Friend sign-in (player tag)', `<p class="small">Friends just enter their player tag: no password, no approval. ${s.tag ? `Signed in as <b>${esc(s.tag)}</b>.` : ''}</p><a class="btn" href="#/join">${s.tag ? 'Change tag' : 'Sign in with your tag'}</a>`)}
     ${acc('If something looks wrong', `<p class="small"><b>Numbers look old.</b> Tap <b>Update now</b> on Home and wait about 40 seconds. WHY: the app only shows the last copy GitHub saved, and an update refreshes it.</p>
       <p class="small"><b>"Wrong password".</b> The data password must be exactly the one you set when you set this up. Retype it above and tap Save and load.</p>
       <p class="small"><b>"GitHub rejected the token".</b> Fine-grained tokens expire. Make a new one (same steps as before: read-only Contents on your data repo, plus Actions read and write), paste it above and tap Save and load.</p>
@@ -114,12 +99,6 @@ export function bind({ onSave, onSample }) {
     const n = DATA?.matches?.length || 0;
     downloadText('cr-games.csv', matchesCsv(DATA?.matches, DATA?.tz));
     document.getElementById('csv-note').textContent = `Saved ${plural(n, 'game')}.`;
-  });
-  document.getElementById('signin')?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const tag = val('tag').trim();
-    if (!tag || !val('tpw')) return;
-    onSave({ tag, password: val('tpw'), repo: val('trepo').trim(), token: val('ttok').trim() });
   });
   document.getElementById('conn')?.addEventListener('submit', (e) => {
     e.preventDefault();

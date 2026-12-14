@@ -29,7 +29,7 @@ import * as trivia from './screens/trivia.js';
 import * as train from './screens/train.js';
 import * as join from './screens/join.js';
 import * as friends from './screens/friends.js';
-import { shareCode } from './screens/join.js';
+import { requestJoin } from './join.js';
 import * as scout from './screens/scout.js';
 import * as trends from './screens/trends.js';
 import * as collection from './screens/collection.js';
@@ -49,6 +49,8 @@ async function reload() {
   state.error = ''; state.errorCode = '';
   try { Object.assign(state, await loadData()); }
   catch (err) { state.error = err.message || String(err); state.errorCode = err.code || ''; Object.assign(state, await loadSampleFallback()); }
+  // a friend still waiting: send his sign-up again (at most every 20 minutes; the relay keeps requests for 12 hours)
+  if (state.errorCode === 'waiting') { const s = loadSettings(); if (s.tag) requestJoin(s.tag, s.joinName).catch(() => {}); }
   draw();
 }
 async function loadSampleFallback() { return { data: await (await fetch('sample.json')).json(), source: 'sample', note: '' }; }
@@ -86,8 +88,8 @@ function draw() {
   const mod = ROUTES[name] || home;
   // Signed in but the load failed: say so on every screen (the numbers below are only sample data).
   const waiting = state.errorCode === 'waiting' && !['settings', 'join'].includes(name)
-    ? `<div class="banner"><b>Waiting for approval.</b> Your stats appear here a few minutes after the person who sent you the app approves your code. Below is sample data.<br>${loadSettings().joinCode ? '<button type="button" id="resend" class="ghost" style="margin:8px 8px 0 0;width:auto;min-height:44px;padding:0 16px">Send my code again</button>' : ''}<button type="button" id="retry" class="ghost" style="margin:8px 8px 0 0;width:auto;min-height:44px;padding:0 16px">Check now</button><a href="#/join" style="color:inherit">Details</a></div>` : '';
-  const failed = !waiting && state.error && name !== 'settings'
+    ? `<div class="banner"><b>Setting up your stats.</b> They get made on the app's next update, which can take a few hours. Open the app again later; below is sample data.<br><button type="button" id="retry" class="ghost" style="margin:8px 8px 0 0;width:auto;min-height:44px;padding:0 16px">Check now</button><a href="#/join" style="color:inherit">Details</a></div>` : '';
+  const failed = state.errorCode !== 'waiting' && state.error && name !== 'settings'
     ? `<div class="banner err"><b>Could not load your data.</b> ${esc(state.error)}<br><span class="small">What you see below is sample data, not yours.</span><br><button type="button" id="retry" class="ghost" style="margin:8px 8px 0 0;width:auto;min-height:44px;padding:0 16px">Try again</button><a href="#/settings" style="color:inherit">Check Settings</a></div>` : '';
   const sampleBanner = state.source === 'sample' && !state.error && !['settings', 'join'].includes(name)
     ? (name === 'home' ? WELCOME : '<div class="banner">Sample data. <a href="#/join" style="color:inherit">Get your own stats</a> or <a href="#/settings" style="color:inherit">sign in</a>.</div>') : '';
@@ -136,9 +138,9 @@ document.getElementById('tabs')?.addEventListener('click', (e) => { const a = e.
   document.addEventListener('touchmove', (e) => { if (y0 === null) return; pulled = e.touches[0].clientY - y0; if (pulled > 10) { tip.classList.add('on'); tip.style.transform = `translate(-50%, ${Math.min(70, pulled / 2)}px)`; tip.textContent = pulled > 110 ? 'Release to update' : 'Pull to update'; } }, { passive: true });
   document.addEventListener('touchend', () => { if (y0 !== null && pulled > 110) update({ manual: true }); y0 = null; tip.classList.remove('on'); tip.style.transform = ''; }, { passive: true });
 })();
-app.addEventListener('click', async (e) => { if (e.target.closest('#resend')) { shareCode(); return; } if (e.target.closest('#retry')) { app.innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'; await reload(); } });
+app.addEventListener('click', async (e) => { if (e.target.closest('#retry')) { app.innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'; await reload(); } });
 // App version: bumped with every release (version.json on the site says what is live).
-export const APP_VERSION = '2026-12-13a';
+export const APP_VERSION = '2026-12-13b';
 let SWREG = null;
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then((r) => { SWREG = r; }).catch(() => {});
 // When you come back to the app, check whether a newer version is live and offer a one-tap reload.
