@@ -77,7 +77,7 @@ async function update({ manual }) {
 const WELCOME = `<section class="card"><h2>Welcome</h2>
   <p>Below is <b>sample data</b>, so you can look around. To see your own stats, join with your Clash Royale player tag: it takes about a minute.</p>
   <a href="#/join" class="btn">Get your own stats</a>
-  <p class="muted small" style="margin-top:10px">Already joined? <a href="#/settings">Sign in with your tag and password</a>.</p>
+  <p class="muted small" style="margin-top:10px">Already joined on another phone? Just enter your tag again.</p>
   <p class="muted small" style="margin-top:10px"><b>Make it an app on iPhone:</b> in Safari tap the Share button (square with an arrow), scroll down, tap <b>Add to Home Screen</b>, then <b>Add</b>. WHY: it then opens full-screen like an app and keeps your login.</p></section>`;
 
 function draw() {
@@ -116,6 +116,9 @@ window.addEventListener('error', (e) => {
 }, true);
 // In-app history: lets "Back" go to the screen you came from (the installed app has no browser back button),
 // and remembers how far down each screen you were so going back lands in the same place.
+// A brand-new phone (nobody signed in, never chose to browse the sample) opens on the sign-in screen.
+{ const s0 = loadSettings(); let browsing = false; try { browsing = !!localStorage.getItem('cr_sample_ok'); } catch { /* private mode */ }
+  if (!s0.tag && !(s0.repo && s0.token) && !browsing && ['', '#', '#/', '#/home'].includes(location.hash)) history.replaceState(null, '', '#/join'); }
 const STACK = [location.hash || '#/home'], SCROLL = {}; let POP = false;
 window.addEventListener('scroll', () => { SCROLL[location.hash || '#/home'] = window.scrollY; }, { passive: true });
 window.addEventListener('hashchange', () => {

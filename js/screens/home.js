@@ -86,7 +86,7 @@ export function render({ data, source }) {
   const counters = data.matchups?.counters || [];
   const top = counters.find((c) => c.label === 'hard counter') || counters.find((c) => c.label === 'early warning');
   const canUpd = !!(loadSettings().repo && loadSettings().token);
-  const fresh = source === 'sample' ? '' : `<div class="fresh"><span class="muted small">Newest game: ${esc(ago(curve[curve.length - 1].t))}</span>${canUpd ? '<button class="ghost sm" id="upd-btn" type="button">Update now</button>' : ''}</div>`;
+  const fresh = source === 'sample' ? '' : `<div class="fresh"><span class="muted small">Newest game: ${esc(ago(curve[curve.length - 1].t))}</span>${canUpd ? '<button class="ghost sm" id="upd-btn" type="button">Update now</button>' : loadSettings().tag ? '<span class="muted small">Updates automatically</span>' : ''}</div>`;
   const pj = data.projector?.ready ? data.projector : null;
   const hello = (() => { const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hour12: false }).format(new Date())) % 24; return h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; })();
   const gs = goals(), hb = data.habits?.ready ? data.habits.habits.find((x) => x.key === data.habits.focus) : null, nb = nextBadge(data);

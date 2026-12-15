@@ -12,7 +12,8 @@ export function render({ source, errorCode } = {}) {
       <p class="small">Your stats get made on the app's next update. That can take <b>a few hours</b>: updates run a few times a day, and every time the app's owner opens it. You do not need to do anything; just open the app again later.</p>
       <p class="muted small">The game only keeps your last 25 or so battles, so your history starts there and grows from then on.</p>
       <button type="button" id="j-check">Check now</button><button type="button" class="ghost" id="j-out">Wrong tag? Start over</button><p class="muted small" id="j-note" style="margin:8px 0 0"></p>`)}`;
-  return `<h1>Get your own stats</h1>
+  return `<h1>Sign in</h1>
+    <p class="muted small">See your own Clash Royale stats, analyse your replays and train. All you need is your player tag.</p>
     <form id="join" autocomplete="off" class="card">
       <h2>Your player tag</h2>
       <p class="small" style="margin:0 0 8px">In Clash Royale, tap <b>your name</b> at the top left of the main screen. Your tag is under your name and starts with <b>#</b>. Tap it, then <b>Copy</b>, and paste it here.</p>
@@ -23,6 +24,7 @@ export function render({ source, errorCode } = {}) {
       <button type="submit" id="j-go">Show my stats</button>
       <p class="muted small" style="margin:10px 0 0">No password: your tag is your sign-in, and anyone who knows a tag could look up the same stats. Already joined on another phone? Just enter your tag again.</p>
     </form>
+    <p class="small"><a href="#/home" id="j-sample">Just looking? Browse sample data</a> · <a href="#/settings">App owner? Connect your data</a></p>
     <p class="muted small"><b>Make it an app:</b> in Safari tap the Share button (square with an arrow), scroll down, tap <b>Add to Home Screen</b>, then <b>Add</b>. Then open it from your home screen and enter your tag there: the home-screen app keeps its own sign-in, separate from Safari.</p>`;
 }
 
@@ -37,6 +39,7 @@ export function bind({ onSave }) {
     await onSave(friendLogin(tag, name));         // loads his stats if they exist, otherwise shows "setting up"
   });
   document.getElementById('j-out')?.addEventListener('click', () => onSave({}));
+  document.getElementById('j-sample')?.addEventListener('click', () => { try { localStorage.setItem('cr_sample_ok', '1'); } catch { /* fine */ } });
   document.getElementById('j-check')?.addEventListener('click', async () => {
     const s = loadSettings(), n = document.getElementById('j-note'); if (n) n.textContent = 'Checking…';
     try { await requestJoin(s.tag, s.joinName); } catch { /* retried later */ }
