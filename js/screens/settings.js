@@ -38,21 +38,7 @@ export function render({ data, source, note, error }) {
     <h1>Settings</h1>
     ${error ? `<div class="banner err">${esc(error)}</div>` : ''}
     ${card('Data', `<p>${status}</p><p class="muted small">${data.counts.battles} matches stored · ${data.counts.snapshots} collection snapshots · data format v${data.v ?? '?'}.</p>${health(data, source, s)}`)}
-    ${acc('Connect your data', `
-      <p class="muted small">Entered once, saved only on this phone. The token needs <b>Contents: read</b> on your private repo (and <b>Actions: read and write</b> for the app to start updates, see below).</p>
-      <form id="conn" autocomplete="off">
-        <label for="repo">Repo (owner/name)</label>
-        <input id="repo" type="text" inputmode="url" autocapitalize="off" autocorrect="off" value="${esc(s.repo || '')}" placeholder="owner/repo">
-        <label for="token">GitHub token</label>
-        <input id="token" type="password" autocapitalize="off" value="${esc(s.token || '')}" placeholder="github_pat_…">
-        <label for="pw">Data password</label>
-        <input id="pw" type="password" autocapitalize="off" value="${esc(s.password || '')}" placeholder="the password you chose">
-        <button type="submit">Save and load</button>
-        <button type="button" class="ghost" id="sample">Use sample data</button>
-      </form>`)}
-    ${acc('Let the app update itself', `<p class="small">WHY: GitHub's own timer has not been starting updates, so the app starts one when you open it (or tap <b>Update now</b> on Home). That needs one extra permission on your token. The token stays the same; you only edit it.</p>
-      <ol class="why small"><li>On github.com tap your profile picture, then <b>Settings</b>.</li><li>Scroll the left menu to the bottom and tap <b>Developer settings</b>.</li><li>Tap <b>Personal access tokens</b>, then <b>Fine-grained tokens</b>, then your token's name.</li><li>Tap <b>Edit</b> (top right).</li><li>Under <b>Repository permissions</b> tap <b>+ Add permissions</b> (or find the list), choose <b>Actions</b>, and set it to <b>Read and write</b>.</li><li>Tap <b>Update</b> at the bottom, then <b>Update</b> again to confirm.</li></ol>
-      <p class="muted small">This lets the token start and watch the update job on that one repo. It cannot read the secrets stored there.</p>`)}
+    ${s.tag ? '' : ownerSections(s)}
     ${lookCard()}
     ${card('Back up your games', `<p class="small">Saves your recent games as a spreadsheet file (CSV) you can open in Excel, Numbers or Google Sheets. WHY: the game itself only keeps about 25 battles, so a copy of your own is worth having.</p>
       <button type="button" id="csv-btn">Download games (CSV)</button><p class="muted small" id="csv-note"></p>`)}
@@ -107,3 +93,24 @@ export function bind({ onSave, onSample }) {
   document.getElementById('sample')?.addEventListener('click', onSample);
 }
 const val = (id) => document.getElementById(id).value;
+
+// Only on the owner's phone: connecting the private data repo and letting the app start updates.
+function ownerSections(s) {
+  return `
+    ${acc('Connect your data', `
+      <p class="muted small">Entered once, saved only on this phone. The token needs <b>Contents: read</b> on your private repo (and <b>Actions: read and write</b> for the app to start updates, see below).</p>
+      <form id="conn" autocomplete="off">
+        <label for="repo">Repo (owner/name)</label>
+        <input id="repo" type="text" inputmode="url" autocapitalize="off" autocorrect="off" value="${esc(s.repo || '')}" placeholder="owner/repo">
+        <label for="token">GitHub token</label>
+        <input id="token" type="password" autocapitalize="off" value="${esc(s.token || '')}" placeholder="github_pat_…">
+        <label for="pw">Data password</label>
+        <input id="pw" type="password" autocapitalize="off" value="${esc(s.password || '')}" placeholder="the password you chose">
+        <button type="submit">Save and load</button>
+        <button type="button" class="ghost" id="sample">Use sample data</button>
+      </form>`)}
+    ${acc('Let the app update itself', `<p class="small">WHY: GitHub's own timer has not been starting updates, so the app starts one when you open it (or tap <b>Update now</b> on Home). That needs one extra permission on your token. The token stays the same; you only edit it.</p>
+      <ol class="why small"><li>On github.com tap your profile picture, then <b>Settings</b>.</li><li>Scroll the left menu to the bottom and tap <b>Developer settings</b>.</li><li>Tap <b>Personal access tokens</b>, then <b>Fine-grained tokens</b>, then your token's name.</li><li>Tap <b>Edit</b> (top right).</li><li>Under <b>Repository permissions</b> tap <b>+ Add permissions</b> (or find the list), choose <b>Actions</b>, and set it to <b>Read and write</b>.</li><li>Tap <b>Update</b> at the bottom, then <b>Update</b> again to confirm.</li></ol>
+      <p class="muted small">This lets the token start and watch the update job on that one repo. It cannot read the secrets stored there.</p>`)}
+`;
+}
