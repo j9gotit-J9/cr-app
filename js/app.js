@@ -29,7 +29,10 @@ import * as trivia from './screens/trivia.js';
 import * as train from './screens/train.js';
 import * as join from './screens/join.js';
 import * as friends from './screens/friends.js';
+import * as board from './screens/board.js';
 import { requestJoin } from './join.js';
+import { hasHelper, friendUpdate } from './helper.js';
+import { playerId } from './data.js';
 import * as scout from './screens/scout.js';
 import * as trends from './screens/trends.js';
 import * as collection from './screens/collection.js';
@@ -40,7 +43,7 @@ import { esc } from './ui.js';
 import { requestUpdate, markAttempt, due } from './updater.js';
 import { loadSettings } from './data.js';
 
-const ROUTES = { home, settings, more, matches, match: matches, matchups, decks, collection, trends, insights, meta, season, swap, war, damage, records, scout, lab, playbook, timing, decklab, projector, goals, journal, recap, card: cardPage, deckcheck, habits, upgrades, calendar, day: calendar, sessions, badges, trivia, train, join, friends };
+const ROUTES = { home, settings, more, matches, match: matches, matchups, decks, collection, trends, insights, meta, season, swap, war, damage, records, scout, lab, playbook, timing, decklab, projector, goals, journal, recap, card: cardPage, deckcheck, habits, upgrades, calendar, day: calendar, sessions, badges, trivia, train, join, friends, board };
 const TAB_OF = { home: 'home', matches: 'matches', match: 'matches', matchups: 'matchups', playbook: 'matchups', decks: 'decks', decklab: 'decks', deckcheck: 'decks' };
 const state = { data: null, source: 'sample', note: '', error: '' };
 const app = document.getElementById('app');
@@ -62,6 +65,15 @@ const say = (msg, kind = '') => { toast.hidden = !msg; toast.textContent = msg |
 let updating = false;
 async function update({ manual }) {
   const st = loadSettings();
+  // a friend: through the update helper, only when he asks (or right after he signs up)
+  if (st.tag && !st.token) {
+    if (updating || !manual || !hasHelper()) return;
+    updating = true;
+    const r = await friendUpdate(st.tag, { onStatus: say, fileUrl: `data/${await playerId(st.tag)}.enc` });
+    updating = false;
+    if (r.ok) { say(r.late ? 'Updated. Your newest games show in a minute.' : 'Updated.'); await reload(); setTimeout(() => say(''), 3000); return; }
+    say(r.detail, 'err'); setTimeout(() => say(''), 7000); return;
+  }
   if (updating || !st.repo || !st.token || state.source === 'sample') return;
   updating = true; markAttempt();
   const r = await requestUpdate({ onStatus: say });
@@ -88,7 +100,8 @@ function draw() {
   const mod = ROUTES[name] || home;
   // Signed in but the load failed: say so on every screen (the numbers below are only sample data).
   const waiting = state.errorCode === 'waiting' && !['settings', 'join'].includes(name)
-    ? `<div class="banner"><b>Setting up your stats.</b> They get made on the app's next update, which can take a few hours. Open the app again later; below is sample data.<br><button type="button" id="retry" class="ghost" style="margin:8px 8px 0 0;width:auto;min-height:44px;padding:0 16px">Check now</button><a href="#/join" style="color:inherit">Details</a></div>` : '';
+    ? hasHelper() ? `<div class="banner"><b>Setting up your stats.</b> Tap <b>Make my stats now</b>: it takes about two minutes. Below is sample data.<br><button type="button" id="friend-upd" style="margin:8px 8px 0 0;width:auto;min-height:44px;padding:0 16px">Make my stats now</button></div>`
+    : `<div class="banner"><b>Setting up your stats.</b> They get made on the app's next update, which can take a few hours. Open the app again later; below is sample data.<br><button type="button" id="retry" class="ghost" style="margin:8px 8px 0 0;width:auto;min-height:44px;padding:0 16px">Check now</button><a href="#/join" style="color:inherit">Details</a></div>` : '';
   const failed = state.errorCode !== 'waiting' && state.error && name !== 'settings'
     ? `<div class="banner err"><b>Could not load your data.</b> ${esc(state.error)}<br><span class="small">What you see below is sample data, not yours.</span><br><button type="button" id="retry" class="ghost" style="margin:8px 8px 0 0;width:auto;min-height:44px;padding:0 16px">Try again</button><a href="#/settings" style="color:inherit">Check Settings</a></div>` : '';
   const sampleBanner = state.source === 'sample' && !state.error && !['settings', 'join'].includes(name)
@@ -141,7 +154,7 @@ document.getElementById('tabs')?.addEventListener('click', (e) => { const a = e.
   document.addEventListener('touchmove', (e) => { if (y0 === null) return; pulled = e.touches[0].clientY - y0; if (pulled > 10) { tip.classList.add('on'); tip.style.transform = `translate(-50%, ${Math.min(70, pulled / 2)}px)`; tip.textContent = pulled > 110 ? 'Release to update' : 'Pull to update'; } }, { passive: true });
   document.addEventListener('touchend', () => { if (y0 !== null && pulled > 110) update({ manual: true }); y0 = null; tip.classList.remove('on'); tip.style.transform = ''; }, { passive: true });
 })();
-app.addEventListener('click', async (e) => { if (e.target.closest('#retry')) { app.innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'; await reload(); } });
+app.addEventListener('click', async (e) => { if (e.target.closest('#friend-upd')) { update({ manual: true }); return; } if (e.target.closest('#retry')) { app.innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>'; await reload(); } });
 // App version: bumped with every release (version.json on the site says what is live).
 export const APP_VERSION = '2026-12-14a';
 let SWREG = null;

@@ -1,3 +1,5 @@
+import { boardHome } from './board.js';
+import { hasHelper } from '../helper.js';
 import { load as trainLoad, streak as trainStreak, dayKey as trainDay } from '../train/progress.js';
 import { loadSettings } from '../data.js';
 import { goals } from '../local.js';
@@ -38,7 +40,7 @@ const whatsNew = () => { let seen = null; try { seen = localStorage.getItem(WN_K
 // Home layout: which sections show and in what order (kept on this phone).
 const LAY_KEY = 'cr-home-v1';
 const trainState = () => { const p = trainLoad(); return { done: p.daily[trainDay()], streak: trainStreak(p) }; };
-const SECTIONS = [['today', 'Today'], ['train', 'Daily training puzzle'], ['plan', 'Plan for your next session'], ['stats', 'Quick stats'], ['form', 'Form'], ['goals', 'Goals'], ['tilt', 'Take-a-break warning'], ['actions', 'Do this next'], ['habit', 'Habit to work on'], ['problem', 'Biggest problem'], ['week', 'This week'], ['damage', 'Tower damage'], ['badge', 'Next badge'], ['jump', 'Shortcuts']];
+const SECTIONS = [['today', 'Today'], ['board', 'Friends board'], ['train', 'Daily training puzzle'], ['plan', 'Plan for your next session'], ['stats', 'Quick stats'], ['form', 'Form'], ['goals', 'Goals'], ['tilt', 'Take-a-break warning'], ['actions', 'Do this next'], ['habit', 'Habit to work on'], ['problem', 'Biggest problem'], ['week', 'This week'], ['damage', 'Tower damage'], ['badge', 'Next badge'], ['jump', 'Shortcuts']];
 let EDIT = false;
 function layout() {
   let saved = []; try { saved = JSON.parse(localStorage.getItem(LAY_KEY)) || []; } catch { /* ignore */ }
@@ -85,7 +87,7 @@ export function render({ data, source }) {
   const sc = data.latest?.scalars || {};
   const counters = data.matchups?.counters || [];
   const top = counters.find((c) => c.label === 'hard counter') || counters.find((c) => c.label === 'early warning');
-  const canUpd = !!(loadSettings().repo && loadSettings().token);
+  const canUpd = !!(loadSettings().repo && loadSettings().token) || !!(loadSettings().tag && hasHelper());
   const fresh = source === 'sample' ? '' : `<div class="fresh"><span class="muted small">Newest game: ${esc(ago(curve[curve.length - 1].t))}</span>${canUpd ? '<button class="ghost sm" id="upd-btn" type="button">Update now</button>' : loadSettings().tag ? '<span class="muted small">Updates automatically</span>' : ''}</div>`;
   const pj = data.projector?.ready ? data.projector : null;
   const hello = (() => { const h = Number(new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: 'numeric', hour12: false }).format(new Date())) % 24; return h < 5 ? 'Late night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; })();
@@ -126,6 +128,7 @@ export function render({ data, source }) {
     week: () => weeklyCard(data.weekly),
     damage: () => (data.damage?.avgDealt !== undefined ? card('Tower damage', `<p class="insight">You deal <b class="${data.damage.avgShare >= 0.55 ? 'good' : data.damage.avgShare <= 0.45 ? 'bad' : ''}">${pct(data.damage.avgShare)}</b> of all tower damage: about ${data.damage.avgDealt.toLocaleString('en-US')} dealt vs ${data.damage.avgTaken.toLocaleString('en-US')} taken per game.</p><a class="small" href="#/damage">See the damage breakdown ›</a>`) : ''),
     badge: () => (nb ? card('Next badge', `<div style="display:flex;gap:12px;align-items:center"><span class="ring" style="--p:${Math.floor((nb.v / nb.goal) * 100)}" data-t="${Math.floor((nb.v / nb.goal) * 100)}%"></span><div><b>${esc(nb.name)}</b><p class="small muted" style="margin:2px 0 0">${esc(nb.desc)} · ${nb.v.toLocaleString()} / ${nb.goal.toLocaleString()}</p></div></div><a class="small" href="#/badges">All badges ›</a>`) : ''),
+    board: () => boardHome(data.board),
     train: () => { const tp = trainState(); return card('Daily training puzzle', `<p class="insight" style="margin:0 0 10px">${tp.done !== undefined ? `Done today (${Math.round(tp.done * 100)}%). Streak: <b>${tp.streak} ${tp.streak === 1 ? 'day' : 'days'}</b>.` : `5 quick questions on counting their elixir and cycle.${tp.streak ? ` Keep your <b>${tp.streak}-day</b> streak going.` : ''}`}</p><a class="btn${tp.done !== undefined ? ' ghost' : ''}" href="#/train">${tp.done !== undefined ? 'Open Train' : 'Start today\'s puzzle'}</a>`); },
     jump: () => `<div class="group">Jump to</div><div class="menu">${['playbook', 'habits', 'upgrades', 'sessions'].map((k) => ALL.find((x) => x[0] === k)).filter(Boolean).map(tileLink).join('')}</div>`,
   };
