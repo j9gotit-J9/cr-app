@@ -61,7 +61,7 @@ export function render({ data }) {
   // streaks and decks
   const extra = card('Right now', ps.map((p) => `<div class="kv"><span>${name(p.id)}</span><span class="small">${p.streak ? `<b class="${p.streak.kind === 'win' ? 'good' : 'bad'}">${p.streak.n} ${p.streak.kind === 'win' ? 'win' : 'loss'}${p.streak.n === 1 ? '' : (p.streak.kind === 'win' ? 's' : 'es')} in a row</b>` : '–'}${p.deck ? ` · <span class="muted">${esc(p.deck.arch)} this week (${p.deck.w}–${p.deck.l})</span>` : ''}</span></div>`).join(''));
 
-  return `<h1>Board</h1><p class="muted small">${head}. Updated ${new Date(b.generated).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.</p>${seg}${tour}${h2h}${table}${cats}${days}${extra}`;
+  return `<h1>Board</h1><p class="muted small">${head}. <a href="#/friends">Invite friends</a>. Updated ${new Date(b.generated).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}.</p>${seg}${tour}${h2h}${table}${cats}${days}${extra}`;
 }
 
 export function bind({ redraw }) {
