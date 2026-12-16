@@ -33,8 +33,8 @@ export function bind({ onUpdate, redraw }) {
 }
 
 // What's new: shown once per release on Home until dismissed.
-const WN_KEY = 'cr-whatsnew', WN_VER = '2026-12-15a';
-const WHATS_NEW = ['Friends board (More → Friends board): you and your friends side by side today, this week and last week, a weekly competition, and head to head'];
+const WN_KEY = 'cr-whatsnew', WN_VER = '2026-12-15b';
+const WHATS_NEW = ['Friends board (the Board tab): you and your friends side by side today, this week and last week, a weekly competition, and head to head'];
 const whatsNew = () => { let seen = null; try { seen = localStorage.getItem(WN_KEY); } catch { /* ignore */ } return seen === WN_VER ? '' : `<section class="card hero" id="wn"><h2>New in this update</h2><ul class="why" style="margin:0 0 4px">${WHATS_NEW.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><button type="button" class="sm" id="wn-ok">Got it</button></section>`; };
 
 // Home layout: which sections show and in what order (kept on this phone).

@@ -5,6 +5,7 @@ const I = {
   flag: 'M6 3v18M6 4h11l-2 4 2 4H6', trophy: 'M8 4h8v5a4 4 0 0 1-8 0zM6 5H3v2a3 3 0 0 0 3 3M18 5h3v2a3 3 0 0 1-3 3M12 13v4M8 20h8', star: 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
   bolt: 'M13 3L5 14h6l-1 7 8-11h-6z', bars: 'M5 20V10M12 20V4M19 20v-7', collect: 'M4 6h16M4 12h16M4 18h16', swap: 'M7 7h11l-3-3M17 17H6l3 3', shield: 'M12 3l8 3v6c0 4.5-3.2 7.6-8 9-4.8-1.4-8-4.5-8-9V6z',
   grade: 'M4 4h16v16H4zM8 15l2.5-6 2.5 6M9 13h3M15 10v4M13 12h4', cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5', medal: 'M12 13a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM8 3h8l-2 8h-4z', up: 'M12 19V5M5 12l7-7 7 7', check: 'M4 12l5 5L20 6', clan: 'M4 21V9l8-6 8 6v12M9 21v-6h6v6',
+  vs: 'M6 4l12 16M18 4L6 20',
   trophy: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3',
   users: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21v-1a6 6 0 0 1 12 0v1M16 3.5a4 4 0 0 1 0 7M18 14a6 6 0 0 1 4 5.6V21',
   brain: 'M9 4a3 3 0 0 0-3 3v1a3 3 0 0 0-2 5 3 3 0 0 0 2 4 3 3 0 0 0 5 2V4.5A2.5 2.5 0 0 0 9 4zM15 4a3 3 0 0 1 3 3v1a3 3 0 0 1 2 5 3 3 0 0 1-2 4 3 3 0 0 1-5 2V4.5A2.5 2.5 0 0 1 15 4z',
@@ -13,10 +14,8 @@ const I = {
 };
 export const icon = (k) => `<svg viewBox="0 0 24 24"><path d="${I[k]}"/></svg>`;
 export const GROUPS = [
-  ['With friends', [
-    ['board', 'Friends board', 'Today, this week and the weekly competition', 'trophy'], ['friends', 'Friends', 'Invite friends and manage who is in', 'users']]],
   ['Improve your play', [
-    ['train', 'Train', 'Learn elixir and cycle counting', 'brain'], ['playbook', 'Playbook', 'A plan for each deck type you face', 'book'], ['timing', 'Timing', 'When you play your best', 'clock'],
+    ['matchups', 'Matchups', 'Your record against each deck type', 'vs'], ['train', 'Train', 'Learn elixir and cycle counting', 'brain'], ['playbook', 'Playbook', 'A plan for each deck type you face', 'book'], ['timing', 'Timing', 'When you play your best', 'clock'],
     ['decklab', 'Deck lab', 'Which of your decks and cards work', 'decks'], ['scout', 'Scout', 'Your record vs the deck type you face', 'eye'],
     ['habits', 'Habits', 'Your play habits graded A to F', 'grade'], ['upgrades', 'Upgrades', 'Which card to level next', 'up'],
     ['deckcheck', 'Deck check', 'Paste a deck, see your history', 'check'], ['damage', 'Damage', 'Tower damage dealt and taken', 'bolt'],
@@ -29,7 +28,7 @@ export const GROUPS = [
   ['Library and tools', [
     ['journal', 'Journal', 'Your tags and notes on matches', 'note'], ['collection', 'Collection', 'Levels and closest upgrades', 'collect'],
     ['meta', 'Meta', 'The decks you face most', 'shield'], ['swap', 'Swap tester', 'What a card change would do', 'swap'],
-    ['war', 'Clan hub', 'River race and participation', 'clan'], ['lab', 'Replay lab', 'Analyse a screen recording', 'cam'], ['trivia', 'Trivia', 'Test your Clash Royale knowledge', 'quiz']]],
+    ['war', 'Clan hub', 'River race and participation', 'clan'], ['lab', 'Replay lab', 'Analyse a screen recording', 'cam'], ['trivia', 'Trivia', 'Test your Clash Royale knowledge', 'quiz'], ['friends', 'Friends', 'Invite friends and manage who is in', 'users']]],
 ];
 export const ALL = GROUPS.flatMap(([, items]) => items);
 export const tileLink = ([k, name, sub, ic]) => `<a class="mtile" href="#/${k}"><span class="ic">${icon(ic)}</span><b>${name}</b><span class="s">${sub}</span></a>`;
