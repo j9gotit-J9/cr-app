@@ -351,3 +351,18 @@ a.btn.ghost { background: transparent; color: var(--text); border: 1px solid var
 .bd-stack { width: 100%; max-width: 22px; display: flex; flex-direction: column; border-radius: 4px; overflow: hidden; min-height: 2px; background: var(--line); }
 .bd-stack .w { background: var(--good, #34d399); } .bd-stack .l { background: var(--bad, #ff6b7a); }
 @media (max-width: 360px) { .bd-cats { grid-template-columns: 1fr; } }
+/* Friendly battles */
+.vs-pair { padding: 10px 0; border-top: 1px solid var(--line); }
+.vs-pair:first-of-type { border-top: 0; padding-top: 0; }
+.vs-names { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; }
+.vs-names span:last-child { text-align: right; }
+.vs-score { font-size: 22px; font-variant-numeric: tabular-nums; }
+.vs-names .b { font-weight: 800; }
+.vs-sub { text-align: center; margin-top: 2px; }
+.vs-form { display: flex; gap: 4px; justify-content: center; margin-top: 6px; }
+.vs-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--line2); }
+.vs-dot.a { background: var(--good, #34d399); } .vs-dot.z { background: var(--bad, #ff6b7a); }
+.vs-game { border-top: 1px solid var(--line); padding: 8px 0; }
+.vs-game summary { cursor: pointer; list-style: none; }
+.vs-deck { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; }
+.vs-deck .ci { width: 100%; height: auto; }
