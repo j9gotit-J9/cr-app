@@ -1,3 +1,5 @@
-# CR Analytics (app)
+# CR Stats (app)
 
-Static phone app. Contains no data and no secrets: it loads an encrypted file from a private repo using a token and password typed into Settings on the device. Shows sample data until connected.
+The phone app, as built files. It holds no data and no secrets: battles and friends come from a private server after you sign in with your player tag.
+
+Unofficial fan app, not affiliated with, endorsed, sponsored or specifically approved by Supercell. See supercell.com/fan-content-policy.
