@@ -1,0 +1,3 @@
+import{c as r,e as o}from"./c-2FPCCFMO.js";import"./c-D5E7ZPOL.js";import"./c-VHNSBD2M.js";var s=null;function a({data:e}){s=e;let t=r();return`<h1>Trivia</h1><p class="muted small">Card questions are built from the official card list, so they update when the game does.${t.asked?` You have ${t.right} of ${t.asked} right so far.`:""}</p>
+    <section class="card hero" id="tv"></section>
+    <button type="button" class="ghost" id="tv-reset">Reset my score</button>`}function d(){let e=document.getElementById("tv");if(!e)return;let t=o(e,s);document.getElementById("tv-reset")?.addEventListener("click",()=>{try{localStorage.removeItem("cr-trivia-score")}catch{}t.redraw()})}export{d as bind,a as render};
